@@ -82,9 +82,10 @@ class TokenRecovery(unittest.TestCase):
         self.assertEqual((item.history_status,item.history_attempts),('pending',1))
         self.assertGreater(run.next_attempt_at,datetime.utcnow()+timedelta(seconds=60))
 
-    def daily(self,reason='KIS token refresh cooldown'):
-        now=datetime.utcnow();session=latest_session(now)[0]
+    def daily(self,reason='KIS token refresh cooldown',now=None):
+        now=now or datetime.utcnow();session=latest_session(now)[0]
         run=create_run(self.db,daily_key='daily:'+str(session));run.status='partial';run.active_key=None;run.completed_at=now-timedelta(minutes=6)
+        run.session_date=session
         record_issue(self.db,self.stock.id,reason);self.db.commit();return now
 
     def test_partial_daily_gets_idempotent_automatic_recovery(self):
@@ -94,12 +95,18 @@ class TokenRecovery(unittest.TestCase):
         self.assertIsNone(schedule_recovery(self.db,now))
 
     def test_recovery_backoff_and_limit_survive_new_db_session(self):
-        now=self.daily()
+        # Keep all three 70-minute rounds within the same completed session.
+        now=self.daily(now=datetime(2026,11,16,22))
         for _ in range(3):
             now+=timedelta(minutes=70);run=schedule_recovery(self.db,now);self.assertIsNotNone(run)
             run.status='partial';run.active_key=None;run.completed_at=now;self.db.commit()
             with SessionLocal() as other:self.assertIsNone(schedule_recovery(other,now+timedelta(minutes=1)))
         self.assertIsNone(schedule_recovery(self.db,now+timedelta(hours=2)))
+
+    def test_recovery_does_not_reuse_previous_daily_after_next_session_closes(self):
+        now=self.daily(now=datetime(2026,11,16,22))
+        self.assertIsNone(schedule_recovery(self.db,now+timedelta(days=1)))
+        self.assertEqual(self.db.query(PipelineRun).filter(PipelineRun.daily_key.like('recovery:%')).count(),0)
 
     def test_empty_history_retried_once_and_integrity_failures_protected(self):
         now=self.daily('Provider omitted 196 existing history dates');self.assertIsNone(schedule_recovery(self.db,now))
