@@ -114,7 +114,7 @@ def operational_tick():
             seed_issues(db)
             if settings.ENABLE_AUTO_HISTORY_COLLECTION:
                 session, _ = latest_session()
-                create_run(db, daily_key='daily:'+session.isoformat(), days=max(180, settings.HISTORY_COLLECTION_DAYS))
+                create_run(db, daily_key='daily:'+session.isoformat(), days=max(365, settings.HISTORY_COLLECTION_DAYS))
                 schedule_recovery(db)
             from app.models import TaskProgress, StockCrawlLog
             from app.tasks import refresh_quotes_task
@@ -147,18 +147,19 @@ def operational_tick():
                     logger.exception('Broker unavailable; durable run remains queued: %s', run.id)
             # Snapshot failures retry independently of completed collection work.
             from app.ma90_snapshots import ensure_daily_snapshot, SnapshotBusy
-            try:
-                ensure_daily_snapshot(db)
-                alert(db, 'ma90:snapshot', '90일선 기록 생성 지연', '', False)
-                db.commit()
-            except SnapshotBusy:
-                db.rollback()
-            except Exception:
-                db.rollback()
-                logger.exception('MA90 snapshot generation will retry next tick')
-                alert(db, 'ma90:snapshot', '90일선 기록 생성 지연',
-                      '일자별 목록을 저장하지 못했습니다. 다음 상태 점검에서 자동으로 다시 시도합니다.', True)
-                db.commit()
+            for period in (90, 200):
+                try:
+                    ensure_daily_snapshot(db, period=period)
+                    alert(db, f'ma{period}:snapshot', f'{period}일선 기록 생성 지연', '', False)
+                    db.commit()
+                except SnapshotBusy:
+                    db.rollback()
+                except Exception:
+                    db.rollback()
+                    logger.exception('MA%s snapshot generation will retry next tick', period)
+                    alert(db, f'ma{period}:snapshot', f'{period}일선 기록 생성 지연',
+                          '일자별 목록을 저장하지 못했습니다. 다음 상태 점검에서 자동으로 다시 시도합니다.', True)
+                    db.commit()
         finally:
             if lock_connection is not None:
                 if locked:

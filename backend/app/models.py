@@ -57,6 +57,7 @@ class Stock(Base):
     ma90_price = Column(Float)  # 90일 이동평균가
 
     # 히스토리 데이터 캐시 (조인 없이 빠른 조회용)
+    history_lookback_days = Column(Integer, nullable=False, default=0, server_default="0")
     history_records_count = Column(Integer, default=0)  # 수집된 히스토리 레코드 수
 
     # 델타 추적용 (최적화)
@@ -142,6 +143,46 @@ class Ma90SnapshotItem(Base):
     comparison_distance = Column(Float)
     weekly_status = Column(String(20), nullable=False)
     __table_args__ = (UniqueConstraint('session_date', 'stock_id', name='uq_ma90_snapshot_stock'),)
+
+
+class Ma200Snapshot(Base):
+    __tablename__ = 'ma200_snapshots'
+    session_date = Column(Date, primary_key=True)
+    comparison_date = Column(Date, nullable=False)
+    origin = Column(String(20), nullable=False)
+    source_run_id = Column(String(100))
+    recorded_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    target_count = Column(Integer, nullable=False)
+    evaluated_count = Column(Integer, nullable=False)
+    insufficient_count = Column(Integer, nullable=False)
+    missing_count = Column(Integer, nullable=False)
+    unverified_count = Column(Integer, nullable=False)
+    matched_count = Column(Integer, nullable=False)
+    new_count = Column(Integer, nullable=False)
+    unknown_count = Column(Integer, nullable=False)
+
+
+class Ma200SnapshotItem(Base):
+    __tablename__ = 'ma200_snapshot_items'
+    id = Column(Integer, primary_key=True)
+    session_date = Column(Date, ForeignKey('ma200_snapshots.session_date', ondelete='CASCADE'), nullable=False, index=True)
+    # Logical reference: historical records survive removal of a tracked stock.
+    stock_id = Column(Integer, nullable=False, index=True)
+    symbol = Column(String(20), nullable=False)
+    name = Column(String(255), nullable=False)
+    exchange = Column(String(50))
+    naver_symbol = Column(String(40))
+    market_cap = Column(Float)
+    close_price = Column(Float, nullable=False)
+    previous_close = Column(Float, nullable=False)
+    ma200_price = Column(Float, nullable=False)
+    distance_percent = Column(Float, nullable=False)
+    volume = Column(BigInteger)
+    comparison_close = Column(Float)
+    comparison_ma200 = Column(Float)
+    comparison_distance = Column(Float)
+    weekly_status = Column(String(20), nullable=False)
+    __table_args__ = (UniqueConstraint('session_date', 'stock_id', name='uq_ma200_snapshot_stock'),)
 
 
 class StockPrice(Base):

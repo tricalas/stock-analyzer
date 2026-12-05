@@ -98,6 +98,13 @@ export interface Stock {
   // 최신 태그 활동 날짜
   latest_tag_date?: string;
 
+  ma_period?: 90 | 200;
+  ma_price?: number;
+  ma_percentage?: number;
+  ma_snapshot_date?: string;
+  ma_comparison_date?: string;
+  ma_weekly_status?: 'new' | 'continuing' | 'unknown';
+  ma_comparison_percentage?: number | null;
   ma90_snapshot_date?: string;
   ma90_comparison_date?: string;
   ma90_weekly_status?: 'new' | 'continuing' | 'unknown';
@@ -109,7 +116,8 @@ export interface Stock {
   from_high_percent?: number;
 }
 
-export interface Ma90Snapshot {
+export interface MaSnapshot {
+  period: 90 | 200;
   session_date: string;
   comparison_date: string;
   origin: 'scheduled' | 'reconstructed';
@@ -124,8 +132,9 @@ export interface Ma90Snapshot {
   unknown_count: number;
 }
 export type Ma90Mode = 'new' | 'all' | 'continuing' | 'unknown';
+export type Ma90Snapshot = MaSnapshot;
 export interface Ma90SnapshotResponse extends StockListResponse {
-  snapshot: Ma90Snapshot | null;
+  snapshot: MaSnapshot | null;
   stats: Record<Ma90Mode, number>;
 }
 
@@ -330,7 +339,11 @@ export const stockApi = {
     return response.data;
   },
 
-  getMa90Dates: async () => (await api.get<{ dates: Ma90Snapshot[]; expected_session: string }>('/api/ma90/dates')).data,
+  getMaDates: async (period: 90 | 200) => (await api.get<{ dates: MaSnapshot[]; expected_session: string }>(`/api/ma${period}/dates`)).data,
+  getMaSnapshot: async (period: 90 | 200, params: { session_date: string; mode: Ma90Mode; search: string; skip: number; limit: number }) =>
+    (await api.get<Ma90SnapshotResponse>(`/api/ma${period}/snapshots`, { params })).data,
+
+  getMa90Dates: async () => (await api.get<{ dates: MaSnapshot[]; expected_session: string }>('/api/ma90/dates')).data,
   getMa90Snapshot: async (params: { session_date: string; mode: Ma90Mode; search: string; skip: number; limit: number }) =>
     (await api.get<Ma90SnapshotResponse>('/api/ma90/snapshots', { params })).data,
 

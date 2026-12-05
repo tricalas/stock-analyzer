@@ -180,6 +180,10 @@ def _collect(db, run, item, stock):
     from app.crawlers.kis_history_crawler import kis_history_crawler as crawler
     quoted_at = stock.quote_updated_at
     should, mode, last_date = crawler._should_collect_history(stock, db)
+    # Fetch one year once for short histories, including the MA200 comparison window.
+    # Newly listed stocks must not request the same unavailable pre-listing bars every day.
+    if run.days >= 365 and (stock.history_records_count or 0) < 225 and (stock.history_lookback_days or 0) < 365:
+        should, mode, last_date = True, 'full', None
     if run.refresh_days and stock.history_precision_version >= 1:
         should, mode, last_date = True, 'incremental', run.session_date-timedelta(days=run.refresh_days+1)
     if should:
@@ -187,6 +191,8 @@ def _collect(db, run, item, stock):
                     start_date=last_date + timedelta(days=1) if mode == 'incremental' else None, db=db)
         if not result.get('success'):
             raise RuntimeError(result.get('error', 'Collection failed'))
+        if mode == 'full':
+            stock.history_lookback_days = max(stock.history_lookback_days or 0, run.days)
     latest = db.query(func.max(StockPriceHistory.date)).filter(StockPriceHistory.stock_id == stock.id, StockPriceHistory.date <= run.session_date).scalar()
     if latest is None or latest < run.session_date:
         raise RuntimeError(f'Stale history: last session {latest}, expected {run.session_date}')
