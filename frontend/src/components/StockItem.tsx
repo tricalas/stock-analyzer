@@ -28,7 +28,7 @@ import { cn } from '@/lib/utils';
 
 // Helper functions moved outside component to prevent recreation on each render
 const formatNumber = (num?: number) => num ? num.toLocaleString() : '-';
-const formatPercent = (num?: number) => num ? `${num > 0 ? '+' : ''}${num.toFixed(2)}%` : '-';
+const formatPercent = (num?: number) => num != null ? `${num > 0 ? '+' : ''}${num.toFixed(2)}%` : '-';
 const formatMarketCap = (num?: number) => {
   if (!num) return '-';
   if (num >= 1e12) return `${(num / 1e12).toFixed(1)}조`;
@@ -79,6 +79,15 @@ const StockItem = React.memo<StockItemProps>(({
   onDislikeChanged,
   viewMode = 'table'
 }) => {
+  const isSnapshot = !!stock.ma90_snapshot_date;
+  const archived = !!stock.is_archived;
+  const snapshotDetails = isSnapshot ? <div className="text-xs text-muted-foreground mt-1 space-y-1">
+    <span className={cn('inline-block rounded px-1.5 py-0.5', stock.ma90_weekly_status === 'new' ? 'bg-green-500/15 text-green-600 dark:text-green-400' : 'bg-muted')}>
+      {stock.ma90_weekly_status === 'new' ? '주간 신규' : stock.ma90_weekly_status === 'continuing' ? '지난주에도 충족' : '비교자료 부족'}
+    </span>
+    <div>{stock.ma90_comparison_date} 대비: {stock.ma90_comparison_percentage != null ? formatPercent(stock.ma90_comparison_percentage) : '확정 일봉 부족'}</div>
+    {archived && <div>보관된 기록 · 현재 거래 정보 연결 중단</div>}
+  </div> : null;
   const { formatShortDateTime, formatShortDate } = useTimezone();
   const { user } = useAuth();
   const [isDeleting, setIsDeleting] = useState(false);
@@ -106,7 +115,7 @@ const StockItem = React.memo<StockItemProps>(({
   const { data: signalData } = useQuery({
     queryKey: ['stock-signals', stock.id],
     queryFn: () => stockApi.getStockSignals(stock.id, 120),
-    enabled: !!stock.history_records_count && stock.history_records_count >= 60,
+    enabled: !isSnapshot && !archived && !!stock.history_records_count && stock.history_records_count >= 60,
     staleTime: 5 * 60 * 1000,
     retry: false,
   });
@@ -193,7 +202,7 @@ const StockItem = React.memo<StockItemProps>(({
         {/* Main Row */}
         <div
           className="flex items-center gap-3 py-3 px-4"
-          onClick={() => onStockClick?.(stock)}
+          onClick={() => !archived && onStockClick?.(stock)}
         >
           {/* Left: Stock Info */}
           <div className="flex-1 min-w-0">
@@ -221,6 +230,7 @@ const StockItem = React.memo<StockItemProps>(({
 
           {/* Right: Price Info */}
           <div className="text-right shrink-0">
+            {isSnapshot && <div className="text-sm tabular-nums">${stock.current_price?.toLocaleString('en-US', { maximumFractionDigits: 6 })}</div>}
             <div className={cn("text-[15px] font-semibold tabular-nums", getTextColor(changePercent))}>
               {formatPercent(changePercent)}
             </div>
@@ -234,7 +244,7 @@ const StockItem = React.memo<StockItemProps>(({
           </div>
 
           {/* Signal Badge */}
-          {signalData?.signals?.length > 0 && (
+          {!isSnapshot && signalData?.signals?.length > 0 && (
             <div className={cn(
               "shrink-0 text-xs font-medium px-2 py-1 rounded",
               signalData.latest_return_pct >= 0
@@ -248,11 +258,11 @@ const StockItem = React.memo<StockItemProps>(({
           <ChevronRight className="w-4 h-4 text-muted-foreground/50 shrink-0" />
         </div>
 
-        <div className="px-4 pb-2"><FreshnessDetails value={stock.freshness}/>{stock.market==='US' && <Link href={`/backtest?stock_id=${stock.id}`} className="text-xs underline text-muted-foreground">이 종목 백테스트</Link>}</div>
+        <div className="px-4 pb-2">{isSnapshot ? snapshotDetails : <FreshnessDetails value={stock.freshness}/>}{!isSnapshot && stock.market==='US' && <Link href={`/backtest?stock_id=${stock.id}`} className="text-xs underline text-muted-foreground">이 종목 백테스트</Link>}</div>
         {/* Quick Actions Row */}
         <div className="flex items-center gap-1 px-4 pb-3 overflow-x-auto scrollbar-none">
           {/* Sync Button */}
-          <button
+          {!isSnapshot && <button
             onClick={handleSyncHistory}
             disabled={isSyncing || !user?.is_admin}
             title={needsPriceRecovery ? '과거 가격을 다시 받아야 분석할 수 있습니다.' : '과거 가격 동기화'}
@@ -268,11 +278,11 @@ const StockItem = React.memo<StockItemProps>(({
             ) : (
               <span>{needsPriceRecovery ? '⚠ 가격 재수집 필요' : `${syncStatus === 'synced' ? '✓' : syncStatus === 'partial' ? '⚠' : '○'} ${recordsCount}일`}</span>
             )}
-          </button>
+          </button>}
 
           {/* Chart Link */}
           <a
-            href={getNaverChartUrl(stock)}
+            href={archived ? undefined : getNaverChartUrl(stock)}
             target="_blank"
             rel="noopener noreferrer"
             onClick={(e) => e.stopPropagation()}
@@ -290,7 +300,7 @@ const StockItem = React.memo<StockItemProps>(({
               <button
                 key={tag.id}
                 onClick={(e) => handleToggleTag(e, tag)}
-                disabled={isToggling}
+                disabled={isToggling || archived}
                 className={cn(
                   "shrink-0 flex items-center gap-1 text-xs px-2 py-1 rounded-full border transition-colors",
                   hasTag
@@ -316,13 +326,13 @@ const StockItem = React.memo<StockItemProps>(({
   return (
     <tr
       className="hover:bg-muted/50 cursor-pointer transition-colors group"
-      onClick={() => onStockClick?.(stock)}
+      onClick={() => !archived && onStockClick?.(stock)}
     >
       <td className="px-4 py-3 whitespace-nowrap">
         <div>
           <div className="flex items-center gap-2">
             <a
-              href={getNaverInfoUrl(stock)}
+              href={archived ? undefined : getNaverInfoUrl(stock)}
               target="_blank"
               rel="noopener noreferrer"
               className="font-semibold hover:text-primary hover:underline"
@@ -331,7 +341,7 @@ const StockItem = React.memo<StockItemProps>(({
               {stock.name}
             </a>
             <a
-              href={getNaverChartUrl(stock)}
+              href={archived ? undefined : getNaverChartUrl(stock)}
               target="_blank"
               rel="noopener noreferrer"
               onClick={(e) => e.stopPropagation()}
@@ -340,7 +350,7 @@ const StockItem = React.memo<StockItemProps>(({
               <BarChart3 className="h-3 w-3" />
               차트
             </a>
-            {signalData?.signals?.length > 0 && (
+            {!isSnapshot && signalData?.signals?.length > 0 && (
               <Badge
                 variant="outline"
                 className={cn(
@@ -357,7 +367,7 @@ const StockItem = React.memo<StockItemProps>(({
           </div>
           <div className="flex items-center gap-2 text-xs text-muted-foreground mt-1">
             <span>{stock.symbol}</span>
-            <Button
+            {!isSnapshot && <Button
               variant="ghost"
               size="sm"
               onClick={handleSyncHistory}
@@ -375,18 +385,18 @@ const StockItem = React.memo<StockItemProps>(({
               ) : (
                 <span>{needsPriceRecovery ? '⚠ 가격 재수집 필요' : `${syncStatus === 'synced' ? '✓' : syncStatus === 'partial' ? '⚠' : '○'} ${recordsCount}일`}</span>
               )}
-            </Button>
+            </Button>}
           </div>
         </div>
-        <FreshnessDetails value={stock.freshness}/>
-        {stock.market==='US' && <Link href={`/backtest?stock_id=${stock.id}`} onClick={e=>e.stopPropagation()} className="text-[11px] underline text-muted-foreground">백테스트</Link>}
+        {isSnapshot ? snapshotDetails : <FreshnessDetails value={stock.freshness}/>}
+        {!isSnapshot && stock.market==='US' && <Link href={`/backtest?stock_id=${stock.id}`} onClick={e=>e.stopPropagation()} className="text-[11px] underline text-muted-foreground">백테스트</Link>}
       </td>
 
       <td className="px-4 py-3 whitespace-nowrap text-right">
-        <span className={cn("inline-flex items-center text-sm", getTextColor(changePercent))}>
+        {isSnapshot ? <span className="text-sm tabular-nums">${stock.current_price?.toLocaleString('en-US', { maximumFractionDigits: 6 })}</span> : <span className={cn("inline-flex items-center text-sm", getTextColor(changePercent))}>
           {changeAmount >= 0 ? <ArrowUpIcon className="w-3 h-3 mr-1" /> : <ArrowDownIcon className="w-3 h-3 mr-1" />}
           {formatNumber(Math.abs(changeAmount))}
-        </span>
+        </span>}
       </td>
 
       <td className="px-4 py-3 whitespace-nowrap text-right">
@@ -418,7 +428,7 @@ const StockItem = React.memo<StockItemProps>(({
               <button
                 key={tag.id}
                 onClick={(e) => handleToggleTag(e, tag)}
-                disabled={isToggling}
+                disabled={isToggling || archived}
                 className={cn(
                   "inline-flex items-center gap-1 text-xs px-2 py-1 rounded-full border transition-colors",
                   hasTag
@@ -435,7 +445,7 @@ const StockItem = React.memo<StockItemProps>(({
       </td>
 
       <td className="px-2 py-3 text-center">
-        {user?.is_admin && <AlertDialog>
+        {user?.is_admin && !archived && <AlertDialog>
           <AlertDialogTrigger asChild>
             <Button
               variant="ghost"

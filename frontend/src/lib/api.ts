@@ -98,9 +98,35 @@ export interface Stock {
   // 최신 태그 활동 날짜
   latest_tag_date?: string;
 
+  ma90_snapshot_date?: string;
+  ma90_comparison_date?: string;
+  ma90_weekly_status?: 'new' | 'continuing' | 'unknown';
+  ma90_comparison_percentage?: number | null;
+  is_archived?: boolean;
+
   // MA90 스크리너 전용 필드
   max_high_price?: number;
   from_high_percent?: number;
+}
+
+export interface Ma90Snapshot {
+  session_date: string;
+  comparison_date: string;
+  origin: 'scheduled' | 'reconstructed';
+  recorded_at: string;
+  target_count: number;
+  evaluated_count: number;
+  insufficient_count: number;
+  missing_count: number;
+  unverified_count: number;
+  matched_count: number;
+  new_count: number;
+  unknown_count: number;
+}
+export type Ma90Mode = 'new' | 'all' | 'continuing' | 'unknown';
+export interface Ma90SnapshotResponse extends StockListResponse {
+  snapshot: Ma90Snapshot | null;
+  stats: Record<Ma90Mode, number>;
 }
 
 export interface Tag {
@@ -303,6 +329,10 @@ export const stockApi = {
     const response = await api.delete(`/api/stocks/${stockId}/tags/${tagId}`);
     return response.data;
   },
+
+  getMa90Dates: async () => (await api.get<{ dates: Ma90Snapshot[]; expected_session: string }>('/api/ma90/dates')).data,
+  getMa90Snapshot: async (params: { session_date: string; mode: Ma90Mode; search: string; skip: number; limit: number }) =>
+    (await api.get<Ma90SnapshotResponse>('/api/ma90/snapshots', { params })).data,
 
   getMa90Stocks: async (params?: {
     skip?: number;

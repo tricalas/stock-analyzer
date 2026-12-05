@@ -1,0 +1,132 @@
+"""Closed-session MA90 snapshots. Weekly means the session on/before D minus 7 days."""
+from collections import defaultdict
+from datetime import datetime, timedelta
+from functools import lru_cache
+import math
+from sqlalchemy import text
+from app.models import Stock, StockPriceHistory, RecoveryIssue, PipelineRun, Ma90Snapshot, Ma90SnapshotItem
+from app.market_clock import calendar, latest_session
+from app.freshness import session_close
+
+
+class SnapshotBusy(RuntimeError):
+    pass
+
+
+@lru_cache(maxsize=512)
+def comparison_session(day):
+    return calendar().date_to_session(str(day-timedelta(days=7)), direction='previous').date()
+
+
+@lru_cache(maxsize=1024)
+def required_sessions(day):
+    sessions = calendar().sessions_in_range(str(day-timedelta(days=250)), str(day))
+    return tuple(s.date() for s in sessions[-90:])
+
+
+def evaluate(prices, day):
+    required = required_sessions(day)
+    if not prices or min(prices) > required[0]:
+        return 'insufficient', None
+    rows = [prices.get(d) for d in required]
+    if any(r is None or r.updated_at is None or r.updated_at < session_close(d) for d, r in zip(required, rows)):
+        return 'missing', None
+    values = [r.close_price for r in rows]
+    if not all(v is not None and math.isfinite(v) and v > 0 for v in values):
+        return 'missing', None
+    average = math.fsum(values)/90
+    distance = (values[-1]-average)/average*100
+    return 'valid', {'close': values[-1], 'previous': values[-2], 'ma90': average,
+                     'distance': distance, 'matched': -2-1e-9 <= distance <= 2+1e-9,
+                     'volume': rows[-1].volume}
+
+
+def generate_snapshots(db, days, origin='reconstructed', source_run_id=None, replace=False, now=None):
+    """Caller commits atomically. No source prices, user data or tags are modified."""
+    days = sorted(set(days))
+    if not days or len(days) > 30:
+        raise ValueError('Select 1–30 completed trading sessions')
+    expected = latest_session(now)[0]
+    if any(d > expected or not calendar().is_session(str(d)) for d in days):
+        raise ValueError('Only completed US trading sessions can be recorded')
+    if db.bind.dialect.name == 'postgresql' and not db.execute(text('SELECT pg_try_advisory_xact_lock(813452904)')).scalar():
+        raise SnapshotBusy('Snapshot generation is already running')
+    existing = {s.session_date: s for s in db.query(Ma90Snapshot).filter(Ma90Snapshot.session_date.in_(days)).all()}
+    days = [d for d in days if replace or d not in existing]
+    if not days:
+        return []
+    stocks = db.query(Stock).filter(Stock.market == 'US', Stock.is_active == True,
+        ~Stock.recovery_issue.has(RecoveryIssue.status == 'reviewed')).order_by(Stock.id).all()
+    earliest = min(required_sessions(comparison_session(d))[0] for d in days)
+    prices = defaultdict(dict)
+    for row in db.query(StockPriceHistory.stock_id, StockPriceHistory.date, StockPriceHistory.close_price,
+                        StockPriceHistory.volume, StockPriceHistory.updated_at).filter(
+            StockPriceHistory.stock_id.in_([s.id for s in stocks]),
+            StockPriceHistory.date >= earliest, StockPriceHistory.date <= max(days)).yield_per(5000):
+        prices[row.stock_id][row.date] = row
+    generated = []
+    for day in days:
+        baseline = comparison_session(day)
+        snapshot = existing.get(day) or Ma90Snapshot(session_date=day)
+        snapshot.comparison_date = baseline
+        snapshot.origin = origin
+        snapshot.source_run_id = source_run_id
+        snapshot.recorded_at = datetime.utcnow()
+        snapshot.target_count = len(stocks)
+        snapshot.evaluated_count = snapshot.insufficient_count = snapshot.missing_count = snapshot.unverified_count = 0
+        snapshot.matched_count = snapshot.new_count = snapshot.unknown_count = 0
+        db.add(snapshot)
+        items = []
+        for stock in stocks:
+            if (stock.history_precision_version or 0) < 1:
+                snapshot.unverified_count += 1
+                continue
+            status, current = evaluate(prices[stock.id], day)
+            if status != 'valid':
+                setattr(snapshot, status+'_count', getattr(snapshot, status+'_count')+1)
+                continue
+            snapshot.evaluated_count += 1
+            if not current['matched']:
+                continue
+            previous_status, previous = evaluate(prices[stock.id], baseline)
+            weekly = 'unknown' if previous_status != 'valid' else ('continuing' if previous['matched'] else 'new')
+            snapshot.matched_count += 1
+            snapshot.new_count += int(weekly == 'new')
+            snapshot.unknown_count += int(weekly == 'unknown')
+            items.append(Ma90SnapshotItem(session_date=day, stock_id=stock.id, symbol=stock.symbol,
+                name=stock.name, exchange=stock.exchange, naver_symbol=stock.naver_symbol,
+                market_cap=stock.market_cap, close_price=current['close'], previous_close=current['previous'],
+                ma90_price=current['ma90'], distance_percent=current['distance'], volume=current['volume'],
+                comparison_close=previous['close'] if previous else None,
+                comparison_ma90=previous['ma90'] if previous else None,
+                comparison_distance=previous['distance'] if previous else None, weekly_status=weekly))
+        db.flush()
+        if day in existing:
+            db.query(Ma90SnapshotItem).filter_by(session_date=day).delete(synchronize_session=False)
+        db.add_all(items)
+        db.flush()
+        generated.append(day)
+    return generated
+
+
+def ensure_daily_snapshot(db, now=None):
+    expected = latest_session(now)[0]
+    active_dates = {r.session_date for r in db.query(PipelineRun).filter(PipelineRun.active_key == 'US')}
+    runs = db.query(PipelineRun).filter(PipelineRun.session_date <= expected,
+        PipelineRun.session_date >= expected-timedelta(days=45),
+        PipelineRun.status.in_(['completed', 'partial']), PipelineRun.completed_at != None).order_by(
+        PipelineRun.session_date.desc(), PipelineRun.completed_at.desc()).all()
+    seen = set()
+    for run in runs:
+        day = run.session_date
+        if day in seen or day in active_dates:
+            continue
+        seen.add(day)
+        snapshot = db.get(Ma90Snapshot, day)
+        if snapshot is not None and (day != expected or snapshot.source_run_id == run.id):
+            continue
+        # One day per tick bounds recovery work after scheduler downtime.
+        generate_snapshots(db, [day], origin='scheduled' if day == expected else 'reconstructed',
+                           source_run_id=run.id, replace=day == expected, now=now)
+        return True
+    return False

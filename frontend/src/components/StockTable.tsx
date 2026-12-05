@@ -34,7 +34,7 @@ const StockTable = React.memo<StockTableProps>(({
                   종목명
                 </th>
                 <th className="h-10 px-4 text-right text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                  전일비
+                  {stocks[0]?.ma90_snapshot_date ? '기준일 종가' : '전일비'}
                 </th>
                 <th className="h-10 px-4 text-right text-xs font-medium text-muted-foreground uppercase tracking-wider">
                   등락률
