@@ -99,6 +99,10 @@ class Ma200Snapshots(fixtures.Regressions):
         self.assertTrue(ensure_daily_snapshot(self.db,self.now,period=200));self.db.commit()
         self.assertFalse(ensure_daily_snapshot(self.db,self.now,period=200))
         self.assertEqual(self.db.get(Ma90Snapshot,self.day).source_run_id,'old')
+        self.db.add(PipelineRun(id='repaired',session_date=self.day,days=180,status='completed',completed_at=self.now+timedelta(minutes=2)))
+        self.db.commit()
+        self.assertTrue(ensure_daily_snapshot(self.db,self.now,period=200));self.db.commit()
+        self.assertEqual(self.db.get(Ma200Snapshot,self.day).source_run_id,'repaired')
 
     def test_one_period_failure_does_not_block_the_other(self):
         from app.monitoring import operational_tick

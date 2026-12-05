@@ -127,10 +127,11 @@ def ensure_daily_snapshot(db, now=None, period=90):
         PipelineRun.session_date >= expected-timedelta(days=45),
         PipelineRun.status.in_(['completed', 'partial']), PipelineRun.completed_at != None).order_by(
         PipelineRun.session_date.desc(), PipelineRun.completed_at.desc()).all()
+    initialized = period != 200 or db.query(Snapshot.session_date).first() is not None
     seen = set()
     for run in runs:
-        # MA200 starts after the expanded history collection has completed.
-        if period == 200 and run.days < 365:
+        # Bootstrap MA200 after expanded collection, then include normal recovery runs too.
+        if not initialized and run.days < 365:
             continue
         day = run.session_date
         if day in seen or day in active_dates:
