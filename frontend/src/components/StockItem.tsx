@@ -85,7 +85,9 @@ const StockItem = React.memo<StockItemProps>(({
     <span className={cn('inline-block rounded px-1.5 py-0.5', stock.ma90_weekly_status === 'new' ? 'bg-green-500/15 text-green-600 dark:text-green-400' : 'bg-muted')}>
       {stock.ma90_weekly_status === 'new' ? '주간 신규' : stock.ma90_weekly_status === 'continuing' ? '지난주에도 충족' : '비교자료 부족'}
     </span>
-    <div>{stock.ma90_comparison_date} 대비: {stock.ma90_comparison_percentage != null ? formatPercent(stock.ma90_comparison_percentage) : '확정 일봉 부족'}</div>
+    <div>{stock.ma90_comparison_date} 90일선 이격: {stock.ma90_comparison_percentage != null
+      ? `${stock.ma90_comparison_percentage > 0 ? '+' : ''}${stock.ma90_comparison_percentage.toFixed(Math.abs(Math.abs(stock.ma90_comparison_percentage) - 2) < 0.01 ? 4 : 2)}%`
+      : '확정 일봉 부족'}</div>
     {archived && <div>보관된 기록 · 현재 거래 정보 연결 중단</div>}
   </div> : null;
   const { formatShortDateTime, formatShortDate } = useTimezone();
