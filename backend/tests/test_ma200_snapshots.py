@@ -111,6 +111,22 @@ class Ma200Snapshots(fixtures.Regressions):
         self.db.expire_all();self.assertEqual(self.db.get(OperationalAlert,'ma90:snapshot').status,'open')
         self.assertIsNone(self.db.get(OperationalAlert,'ma200:snapshot'))
 
+    def test_recent_listing_with_expanded_lookback_uses_incremental_collection(self):
+        from app.crawlers.kis_history_crawler import kis_history_crawler as crawler
+        from app.market_clock import latest_session
+        session,close=latest_session()
+        sessions=required_sessions(session)[-11:]
+        self.db.add_all([StockPriceHistory(stock_id=self.stock.id,date=day,close_price=100,
+            updated_at=session_close(day)+timedelta(minutes=1)) for day in sessions])
+        self.stock.history_records_count=11;self.stock.history_lookback_days=365;self.db.commit()
+        self.assertEqual(crawler._should_collect_history(self.stock,self.db),(False,'skip',session))
+        next_day=calendar().next_session(str(session)).date()
+        next_close=session_close(next_day)
+        with patch('app.market_clock.latest_session',return_value=(next_day,next_close)):
+            self.assertEqual(crawler._should_collect_history(self.stock,self.db),(True,'incremental',next_day-timedelta(days=1)))
+        self.stock.history_precision_version=0
+        self.assertEqual(crawler._should_collect_history(self.stock,self.db),(True,'full',None))
+
     def test_short_history_expands_once_without_repeated_pre_listing_requests(self):
         from app.workflow import _collect
         from app.crawlers.kis_history_crawler import kis_history_crawler as crawler

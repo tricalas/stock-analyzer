@@ -77,7 +77,8 @@ class KISHistoryCrawler:
             return (True, "full", None)
 
         # 데이터 부족 → 전체 수집
-        if count < min_records:
+        expanded_us_history = stock.market == 'US' and (getattr(stock, 'history_lookback_days', 0) or 0) >= 365
+        if count < min_records and not expanded_us_history:
             return (True, "full", None)
 
         # 데이터 충분 → 마지막 날짜 확인
