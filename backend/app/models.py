@@ -185,6 +185,50 @@ class Ma200SnapshotItem(Base):
     __table_args__ = (UniqueConstraint('session_date', 'stock_id', name='uq_ma200_snapshot_stock'),)
 
 
+class Ma20090Snapshot(Base):
+    __tablename__ = 'ma20090_snapshots'
+    session_date = Column(Date, primary_key=True)
+    comparison_date = Column(Date, nullable=False)
+    origin = Column(String(20), nullable=False)
+    source_run_id = Column(String(100))
+    recorded_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    target_count = Column(Integer, nullable=False)
+    evaluated_count = Column(Integer, nullable=False)
+    insufficient_count = Column(Integer, nullable=False)
+    missing_count = Column(Integer, nullable=False)
+    unverified_count = Column(Integer, nullable=False)
+    matched_count = Column(Integer, nullable=False)
+    new_count = Column(Integer, nullable=False)
+    unknown_count = Column(Integer, nullable=False)
+
+
+class Ma20090SnapshotItem(Base):
+    __tablename__ = 'ma20090_snapshot_items'
+    id = Column(Integer, primary_key=True)
+    session_date = Column(Date, ForeignKey('ma20090_snapshots.session_date', ondelete='CASCADE'), nullable=False, index=True)
+    # Logical reference: historical records survive removal of a tracked stock.
+    stock_id = Column(Integer, nullable=False, index=True)
+    symbol = Column(String(20), nullable=False)
+    name = Column(String(255), nullable=False)
+    exchange = Column(String(50))
+    naver_symbol = Column(String(40))
+    market_cap = Column(Float)
+    close_price = Column(Float, nullable=False)
+    previous_close = Column(Float, nullable=False)
+    ma200_price = Column(Float, nullable=False)
+    ma90_price = Column(Float, nullable=False)
+    ma90_distance_percent = Column(Float, nullable=False)
+    distance_percent = Column(Float, nullable=False)
+    volume = Column(BigInteger)
+    comparison_close = Column(Float)
+    comparison_ma200 = Column(Float)
+    comparison_ma90 = Column(Float)
+    comparison_ma90_distance = Column(Float)
+    comparison_distance = Column(Float)
+    weekly_status = Column(String(20), nullable=False)
+    __table_args__ = (UniqueConstraint('session_date', 'stock_id', name='uq_ma20090_snapshot_stock'),)
+
+
 class StockPrice(Base):
     __tablename__ = "stock_prices"
 

@@ -80,6 +80,7 @@ const StockItem = React.memo<StockItemProps>(({
   viewMode = 'table'
 }) => {
   const maPeriod = stock.ma_period ?? 90;
+  const combined = stock.ma_periods?.length === 2;
   const maDistance = stock.ma_percentage ?? stock.ma90_percentage;
   const weeklyStatus = stock.ma_weekly_status ?? stock.ma90_weekly_status;
   const comparisonDate = stock.ma_comparison_date ?? stock.ma90_comparison_date;
@@ -93,6 +94,9 @@ const StockItem = React.memo<StockItemProps>(({
     <div>{comparisonDate} {maPeriod}일선 이격: {comparisonDistance != null
       ? `${comparisonDistance > 0 ? '+' : ''}${comparisonDistance.toFixed(Math.abs(Math.abs(comparisonDistance) - 2) < 0.01 ? 4 : 2)}%`
       : '확정 일봉 부족'}</div>
+    {combined && <div>{comparisonDate} 90일선 이격: {stock.ma_comparison_ma90_percentage != null
+      ? `${stock.ma_comparison_ma90_percentage > 0 ? '+' : ''}${stock.ma_comparison_ma90_percentage.toFixed(Math.abs(Math.abs(stock.ma_comparison_ma90_percentage) - 2) < 0.01 ? 4 : 2)}%`
+      : '확정 일봉 부족'}</div>}
     {archived && <div>보관된 기록 · 현재 거래 정보 연결 중단</div>}
   </div> : null;
   const { formatShortDateTime, formatShortDate } = useTimezone();
@@ -248,6 +252,7 @@ const StockItem = React.memo<StockItemProps>(({
                 </span>
               ) : '-'}
             </div>
+            {combined && <div className="text-xs text-muted-foreground tabular-nums">90일 <span className={getTextColor(stock.ma90_percentage ?? 0)}>{formatPercent(stock.ma90_percentage ?? undefined)}</span></div>}
           </div>
 
           {/* Signal Badge */}
@@ -417,6 +422,10 @@ const StockItem = React.memo<StockItemProps>(({
           {maDistance != null ? formatPercent(maDistance) : '-'}
         </span>
       </td>
+
+      {combined && <td className="px-4 py-3 whitespace-nowrap text-right">
+        <span className={cn('text-sm', getTextColor(stock.ma90_percentage ?? 0))}>{formatPercent(stock.ma90_percentage ?? undefined)}</span>
+      </td>}
 
       <td className="px-4 py-3 whitespace-nowrap text-right text-sm tabular-nums">
         {formatMarketCap(stock.market_cap)}

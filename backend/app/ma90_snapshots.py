@@ -4,7 +4,7 @@ from datetime import datetime, timedelta
 from functools import lru_cache
 import math
 from sqlalchemy import text
-from app.models import Stock, StockPriceHistory, RecoveryIssue, PipelineRun, Ma90Snapshot, Ma90SnapshotItem, Ma200Snapshot, Ma200SnapshotItem
+from app.models import Stock, StockPriceHistory, RecoveryIssue, PipelineRun, Ma90Snapshot, Ma90SnapshotItem, Ma20090Snapshot, Ma20090SnapshotItem
 from app.market_clock import calendar, latest_session
 from app.freshness import session_close
 
@@ -17,7 +17,7 @@ def snapshot_models(period=90):
     if period == 90:
         return Ma90Snapshot, Ma90SnapshotItem
     if period == 200:
-        return Ma200Snapshot, Ma200SnapshotItem
+        return Ma20090Snapshot, Ma20090SnapshotItem
     raise ValueError('Supported periods are 90 and 200 sessions')
 
 
@@ -48,6 +48,18 @@ def evaluate(prices, day, period=90):
     return 'valid', {'close': values[-1], 'previous': values[-2], 'ma': average, f'ma{period}': average,
                      'distance': distance, 'matched': -2-1e-9 <= distance <= 2+1e-9,
                      'volume': rows[-1].volume}
+
+
+def evaluate_screen(prices, day, period=90):
+    """The /ma200 screen requires both MA200 and MA90 on the same closed session."""
+    status, primary = evaluate(prices, day, period)
+    if status != 'valid' or period == 90:
+        return status, primary
+    secondary_status, secondary = evaluate(prices, day, 90)
+    if secondary_status != 'valid':
+        return secondary_status, None
+    return 'valid', {**primary, 'matched': primary['matched'] and secondary['matched'],
+                     'ma90': secondary['ma'], 'distance90': secondary['distance']}
 
 
 def generate_snapshots(db, days, origin='reconstructed', source_run_id=None, replace=False, now=None, period=90):
@@ -91,25 +103,29 @@ def generate_snapshots(db, days, origin='reconstructed', source_run_id=None, rep
             if (stock.history_precision_version or 0) < 1:
                 snapshot.unverified_count += 1
                 continue
-            status, current = evaluate(prices[stock.id], day, period)
+            status, current = evaluate_screen(prices[stock.id], day, period)
             if status != 'valid':
                 setattr(snapshot, status+'_count', getattr(snapshot, status+'_count')+1)
                 continue
             snapshot.evaluated_count += 1
             if not current['matched']:
                 continue
-            previous_status, previous = evaluate(prices[stock.id], baseline, period)
+            previous_status, previous = evaluate_screen(prices[stock.id], baseline, period)
             weekly = 'unknown' if previous_status != 'valid' else ('continuing' if previous['matched'] else 'new')
             snapshot.matched_count += 1
             snapshot.new_count += int(weekly == 'new')
             snapshot.unknown_count += int(weekly == 'unknown')
+            secondary_fields = {} if period == 90 else dict(
+                ma90_price=current['ma90'], ma90_distance_percent=current['distance90'],
+                comparison_ma90=previous['ma90'] if previous else None,
+                comparison_ma90_distance=previous['distance90'] if previous else None)
             items.append(Item(session_date=day, stock_id=stock.id, symbol=stock.symbol,
                 name=stock.name, exchange=stock.exchange, naver_symbol=stock.naver_symbol,
                 market_cap=stock.market_cap, close_price=current['close'], previous_close=current['previous'],
                 **{f'ma{period}_price': current['ma']}, distance_percent=current['distance'], volume=current['volume'],
                 comparison_close=previous['close'] if previous else None,
                 **{f'comparison_ma{period}': previous['ma'] if previous else None},
-                comparison_distance=previous['distance'] if previous else None, weekly_status=weekly))
+                comparison_distance=previous['distance'] if previous else None, weekly_status=weekly, **secondary_fields))
         db.flush()
         if day in existing:
             db.query(Item).filter_by(session_date=day).delete(synchronize_session=False)

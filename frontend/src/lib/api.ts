@@ -99,6 +99,8 @@ export interface Stock {
   latest_tag_date?: string;
 
   ma_period?: 90 | 200;
+  ma_periods?: (90 | 200)[];
+  ma_comparison_ma90_percentage?: number | null;
   ma_price?: number;
   ma_percentage?: number;
   ma_snapshot_date?: string;
@@ -118,6 +120,7 @@ export interface Stock {
 
 export interface MaSnapshot {
   period: 90 | 200;
+  periods: (90 | 200)[];
   session_date: string;
   comparison_date: string;
   origin: 'scheduled' | 'reconstructed';

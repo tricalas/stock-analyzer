@@ -1,7 +1,7 @@
 import test_regressions as fixtures
 from datetime import date,datetime,timedelta
 from unittest.mock import patch
-from app.models import StockPriceHistory,Ma90Snapshot,Ma90SnapshotItem,Ma200Snapshot,Ma200SnapshotItem,PipelineRun,StockTag,StockTagAssignment,OperationalAlert
+from app.models import StockPriceHistory,Ma90Snapshot,Ma90SnapshotItem,Ma20090Snapshot as Ma200Snapshot,Ma20090SnapshotItem as Ma200SnapshotItem,PipelineRun,StockTag,StockTagAssignment,OperationalAlert
 from app.ma90_snapshots import evaluate,generate_snapshots,ensure_daily_snapshot,required_sessions,comparison_session
 from app.market_clock import calendar
 from app.freshness import session_close
@@ -37,7 +37,8 @@ class Ma200Snapshots(fixtures.Regressions):
         response=self.get_list();stock=response['stocks'][0]
         self.assertEqual((response['snapshot']['period'],response['total'],stock['ma_period'],stock['history_records_count']),(200,1,200,200))
         self.assertEqual(stock['ma_weekly_status'],'new');self.assertGreater(stock['ma_comparison_percentage'],2)
-        self.assertNotIn('ma90_price',stock)
+        self.assertEqual(stock['ma_periods'],[200,90])
+        self.assertAlmostEqual(stock['ma90_price'],evaluate(prices,self.day,90)[1]['ma'])
         self.assertEqual(response['snapshot']['comparison_date'],'2026-11-25')
 
     def test_periods_are_independent_and_legacy_90_contract_survives(self):

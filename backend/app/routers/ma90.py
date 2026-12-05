@@ -13,7 +13,7 @@ from app.ma90_snapshots import generate_snapshots, SnapshotBusy, snapshot_models
 
 
 def metadata(row, period=90):
-    return {'period': period, **{key: getattr(row, key) for key in ('session_date', 'comparison_date', 'origin', 'recorded_at',
+    return {'period': period, 'periods': [200, 90] if period == 200 else [90], **{key: getattr(row, key) for key in ('session_date', 'comparison_date', 'origin', 'recorded_at',
         'target_count', 'evaluated_count', 'insufficient_count', 'missing_count', 'unverified_count',
         'matched_count', 'new_count', 'unknown_count')}}
 
@@ -80,6 +80,10 @@ def create_router(period):
                     icon=t.icon, order=t.order, is_active=t.is_active) for t in tags.get(row.stock_id, [])],
                 ma_snapshot_date=snapshot.session_date, ma_comparison_date=snapshot.comparison_date,
                 ma_weekly_status=row.weekly_status, ma_comparison_percentage=row.comparison_distance)
+            stock['ma_periods'] = [200, 90] if period == 200 else [90]
+            if period == 200:
+                stock.update(ma90_price=row.ma90_price, ma90_percentage=row.ma90_distance_percent,
+                             ma_comparison_ma90_percentage=row.comparison_ma90_distance)
             if period == 90:
                 stock.update(ma90_price=stock['ma_price'], ma90_percentage=stock['ma_percentage'],
                     ma90_snapshot_date=stock['ma_snapshot_date'], ma90_comparison_date=stock['ma_comparison_date'],

@@ -42,6 +42,7 @@ const StockTable = React.memo<StockTableProps>(({
                 <th className="h-10 px-4 text-right text-xs font-medium text-muted-foreground uppercase tracking-wider">
                   {stocks[0]?.ma_period ?? 90}일선
                 </th>
+                {stocks[0]?.ma_periods?.length === 2 && <th className="h-10 px-4 text-right text-xs font-medium text-muted-foreground uppercase tracking-wider">90일선</th>}
                 <th className="h-10 px-4 text-right text-xs font-medium text-muted-foreground uppercase tracking-wider">
                   시총
                 </th>
