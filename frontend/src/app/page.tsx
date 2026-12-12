@@ -5,7 +5,7 @@ import { interests } from "@/components/space-dashboard/interests"
 
 export default function Home() {
   return (
-    <AppLayout home>
+    <AppLayout publicView>
       <div className="mx-auto w-full max-w-6xl px-6 sm:px-10">
         <section aria-labelledby="space-title" className="relative isolate overflow-hidden border-b py-14 sm:py-20">
           <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 -z-10 w-2/5 opacity-35 [background-image:radial-gradient(var(--muted-foreground)_1px,transparent_1px)] [background-size:12px_12px] [mask-image:linear-gradient(to_right,transparent,black)]" />

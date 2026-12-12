@@ -28,13 +28,13 @@ export default function Providers({ children }: { children: React.ReactNode }) {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <ThemeProvider attribute="class" defaultTheme="dark" enableSystem>
-        <AuthProvider>
+      <AuthProvider>
+        <ThemeProvider key={pathname === '/login' ? 'login' : 'app'} attribute="class" defaultTheme={pathname === '/login' ? 'light' : 'dark'} enableSystem>
           <TagProvider>
             <ProtectedRoute>{children}</ProtectedRoute>
           </TagProvider>
-        </AuthProvider>
-      </ThemeProvider>
+        </ThemeProvider>
+      </AuthProvider>
     </QueryClientProvider>
   );
 }
