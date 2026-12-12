@@ -22,17 +22,18 @@ export default function Providers({ children }: { children: React.ReactNode }) {
       })
   );
 
-  if (pathname === '/') {
-    return <ThemeProvider attribute="class" defaultTheme="light" enableSystem>{children}</ThemeProvider>;
-  }
+  const isHome = pathname === '/';
+  const publicTheme = isHome || pathname === '/login';
 
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <ThemeProvider key={pathname === '/login' ? 'login' : 'app'} attribute="class" defaultTheme={pathname === '/login' ? 'light' : 'dark'} enableSystem>
-          <TagProvider>
-            <ProtectedRoute>{children}</ProtectedRoute>
-          </TagProvider>
+        <ThemeProvider key={publicTheme ? 'public' : 'app'} attribute="class" defaultTheme={publicTheme ? 'light' : 'dark'} enableSystem>
+          {isHome ? children : (
+            <TagProvider>
+              <ProtectedRoute>{children}</ProtectedRoute>
+            </TagProvider>
+          )}
         </ThemeProvider>
       </AuthProvider>
     </QueryClientProvider>
