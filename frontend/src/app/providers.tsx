@@ -22,7 +22,9 @@ export default function Providers({ children }: { children: React.ReactNode }) {
       })
   );
 
-  if (pathname === '/') return <>{children}</>;
+  if (pathname === '/') {
+    return <ThemeProvider attribute="class" defaultTheme="light" enableSystem>{children}</ThemeProvider>;
+  }
 
   return (
     <QueryClientProvider client={queryClient}>
