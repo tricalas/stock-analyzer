@@ -8,7 +8,7 @@ export default function AppLayout({ children, title, publicView = false }: { chi
   return (
     <SidebarProvider style={{ "--sidebar-width": "18rem", "--sidebar-width-icon": "3.5rem" } as React.CSSProperties}>
       {publicView ? <SpaceSidebar /> : <AppSidebar />}
-      <SidebarInset className="min-w-0">
+      <SidebarInset className="min-w-0 pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">
         <SiteHeader title={title} />
         {!publicView && <DataStatusBanner />}
         {children}
