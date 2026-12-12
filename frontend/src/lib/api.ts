@@ -141,6 +141,50 @@ export interface Ma90SnapshotResponse extends StockListResponse {
   stats: Record<Ma90Mode, number>;
 }
 
+export interface WeeklyReport {
+  week_end: string;
+  week_start: string;
+  published_at: string;
+  methodology: string;
+  previous_week_end: string | null;
+  target_count: number;
+  evaluated_count: number;
+  proximity_count: number;
+  invalid_count: number;
+  candidate_count: number;
+  selected_count: number;
+  unverified_count: number;
+  insufficient_count: number;
+  missing_count: number;
+}
+
+export interface WeeklyPick {
+  stock_id: number;
+  rank: number;
+  symbol: string;
+  name: string;
+  market: string;
+  exchange: string | null;
+  naver_symbol: string | null;
+  close_price: number;
+  ma200_distance: number;
+  ma90_distance: number;
+  signal_count: number;
+  latest_signal_date: string;
+  signals: { strategy: string; label: string; date: string; price: number }[];
+  average_turnover: number;
+  daily_volatility: number;
+  weekly_status: 'new' | 'continuing' | 'uncompared';
+  is_archived: boolean;
+}
+
+export interface WeeklyRecommendationResponse {
+  report: WeeklyReport | null;
+  items: WeeklyPick[];
+  hidden_count: number;
+  total: number;
+}
+
 export interface Tag {
   id: number;
   name: string;
@@ -345,6 +389,10 @@ export const stockApi = {
   getMaDates: async (period: 90 | 200) => (await api.get<{ dates: MaSnapshot[]; expected_session: string }>(`/api/ma${period}/dates`)).data,
   getMaSnapshot: async (period: 90 | 200, params: { session_date: string; mode: Ma90Mode; search: string; skip: number; limit: number }) =>
     (await api.get<Ma90SnapshotResponse>(`/api/ma${period}/snapshots`, { params })).data,
+
+  getRecommendationWeeks: async () => (await api.get<{ weeks: WeeklyReport[]; expected_week_end: string }>('/api/recommendations/weeks')).data,
+  getRecommendations: async (params: { week_end?: string; search?: string }) =>
+    (await api.get<WeeklyRecommendationResponse>('/api/recommendations', { params })).data,
 
   getMa90Dates: async () => (await api.get<{ dates: MaSnapshot[]; expected_session: string }>('/api/ma90/dates')).data,
   getMa90Snapshot: async (params: { session_date: string; mode: Ma90Mode; search: string; skip: number; limit: number }) =>

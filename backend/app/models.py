@@ -229,6 +229,51 @@ class Ma20090SnapshotItem(Base):
     __table_args__ = (UniqueConstraint('session_date', 'stock_id', name='uq_ma20090_snapshot_stock'),)
 
 
+class WeeklyRecommendation(Base):
+    __tablename__ = 'weekly_recommendations'
+    week_end = Column(Date, primary_key=True)
+    week_start = Column(Date, nullable=False)
+    published_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    methodology = Column(String(80), nullable=False)
+    source_run_id = Column(String(100), nullable=False)
+    previous_week_end = Column(Date)
+    target_count = Column(Integer, nullable=False)
+    evaluated_count = Column(Integer, nullable=False)
+    proximity_count = Column(Integer, nullable=False)
+    invalid_count = Column(Integer, nullable=False)
+    candidate_count = Column(Integer, nullable=False)
+    selected_count = Column(Integer, nullable=False)
+    unverified_count = Column(Integer, nullable=False)
+    insufficient_count = Column(Integer, nullable=False)
+    missing_count = Column(Integer, nullable=False)
+
+
+class WeeklyRecommendationItem(Base):
+    __tablename__ = 'weekly_recommendation_items'
+    id = Column(Integer, primary_key=True)
+    week_end = Column(Date, ForeignKey('weekly_recommendations.week_end'), nullable=False, index=True)
+    # Keep the published identity and ranking if the current stock is removed or renamed.
+    stock_id = Column(Integer, nullable=False)
+    rank = Column(Integer, nullable=False)
+    symbol = Column(String(20), nullable=False)
+    name = Column(String(255), nullable=False)
+    exchange = Column(String(50))
+    naver_symbol = Column(String(50))
+    close_price = Column(Float, nullable=False)
+    ma200_distance = Column(Float, nullable=False)
+    ma90_distance = Column(Float, nullable=False)
+    signal_count = Column(Integer, nullable=False)
+    latest_signal_date = Column(Date, nullable=False)
+    signals_json = Column(Text, nullable=False)
+    average_turnover = Column(Float, nullable=False)
+    daily_volatility = Column(Float, nullable=False)
+    weekly_status = Column(String(20), nullable=False)
+    __table_args__ = (
+        UniqueConstraint('week_end', 'stock_id', name='uq_weekly_recommendation_stock'),
+        UniqueConstraint('week_end', 'rank', name='uq_weekly_recommendation_rank'),
+    )
+
+
 class StockPrice(Base):
     __tablename__ = "stock_prices"
 

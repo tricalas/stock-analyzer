@@ -56,6 +56,7 @@ export default function Sidebar({ favoriteCount = 0, dislikeCount = 0 }: Sidebar
 
   const baseNavigation: NavItem[] = [
     { name: '종목', href: '/', icon: Globe },
+    { name: '주간 추천', href: '/recommendations', icon: Star },
     { name: '90일', href: '/ma90', icon: Target },
     { name: '200/90일', href: '/ma200', icon: Target },
     { name: '시그널', href: '/signals', icon: TrendingUp },
@@ -84,6 +85,7 @@ export default function Sidebar({ favoriteCount = 0, dislikeCount = 0 }: Sidebar
   // 모바일 하단 네비게이션 (5개)
   const mobileBottomNav: NavItem[] = [
     { name: '종목', href: '/', icon: Globe },
+    { name: '주간 추천', href: '/recommendations', icon: Star },
     { name: '90일', href: '/ma90', icon: Target },
     { name: '200/90일', href: '/ma200', icon: Target },
     { name: '시그널', href: '/signals', icon: TrendingUp },
