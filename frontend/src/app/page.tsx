@@ -1,39 +1,46 @@
+import Link from "next/link"
+import { ArrowRight } from "lucide-react"
 import { AppSidebar } from "@/components/space-dashboard/app-sidebar"
-import { ChartAreaInteractive } from "@/components/space-dashboard/chart-area-interactive"
-import { DataTable } from "@/components/space-dashboard/data-table"
-import { SectionCards } from "@/components/space-dashboard/section-cards"
+import { interests } from "@/components/space-dashboard/interests"
 import { SiteHeader } from "@/components/space-dashboard/site-header"
-import {
-  SidebarInset,
-  SidebarProvider,
-} from "@/components/ui/sidebar"
-
+import { Card, CardDescription, CardHeader } from "@/components/ui/card"
+import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
 
 export default function Page() {
   return (
     <SidebarProvider
-      id="top"
-      style={
-        {
-          "--sidebar-width": "calc(var(--spacing) * 72)",
-          "--header-height": "calc(var(--spacing) * 12)",
-        } as React.CSSProperties
-      }
+      style={{
+        "--sidebar-width": "calc(var(--spacing) * 72)",
+        "--header-height": "calc(var(--spacing) * 12)",
+      } as React.CSSProperties}
     >
       <AppSidebar variant="inset" />
       <SidebarInset className="min-w-0">
         <SiteHeader />
-        <div className="flex flex-1 flex-col">
-          <div className="@container/main flex flex-1 flex-col gap-2">
-            <div className="flex flex-col gap-4 py-4 md:gap-6 md:py-6">
-              <section id="overview" aria-label="템플릿 예시 지표"><SectionCards /></section>
-              <div id="visitors" className="px-4 lg:px-6">
-                <ChartAreaInteractive />
-              </div>
-              <DataTable />
-            </div>
-          </div>
-        </div>
+        <section id="collection" aria-labelledby="interests-title" className="p-5 md:p-8">
+          <h1 id="interests-title" className="mb-6 text-3xl font-semibold tracking-tight">내 관심사</h1>
+          <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {interests.map(({ title, href, description, icon: Icon }) => (
+              <li key={href}>
+                <Link href={href} prefetch={false}
+                  className="group block h-full rounded-xl outline-offset-4 focus-visible:outline-2 focus-visible:outline-ring">
+                  <Card className="h-full gap-5 bg-gradient-to-t from-primary/5 to-card shadow-xs transition-colors group-hover:border-primary/40">
+                    <div className="flex items-center justify-between px-6">
+                      <span className="flex size-10 items-center justify-center rounded-lg border bg-card">
+                        <Icon className="size-5" aria-hidden="true" />
+                      </span>
+                      <ArrowRight className="size-5 text-muted-foreground group-hover:text-foreground" aria-hidden="true" />
+                    </div>
+                    <CardHeader>
+                      <h2 className="text-xl font-semibold tracking-tight">{title}</h2>
+                      <CardDescription className="text-base leading-relaxed">{description}</CardDescription>
+                    </CardHeader>
+                  </Card>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
       </SidebarInset>
     </SidebarProvider>
   )

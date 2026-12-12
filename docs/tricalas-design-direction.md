@@ -1,11 +1,7 @@
-# Tricalas Space · dashboard-01
+# Tricalas Space · 관심사 홈
 
-공식 shadcn/ui의 New York v4 대시보드를 개인 공간의 공개 홈에 적용했다. 데스크톱에서는 접이식 사이드바로, 모바일에서는 상단 메뉴 버튼으로 탐색한다. 컬렉션의 첫 항목인 주식 분석은 기존 PIN 인증을 거쳐 열린다.
+공식 shadcn/ui의 New York v4 대시보드 디자인을 사용한다. 공개 홈에는 등록한 관심사를 카드로 보여주고, 카드를 누르면 해당 콘텐츠나 도구가 열린다. 데스크톱에서는 접이식 사이드바로, 모바일에서는 상단 메뉴 버튼으로도 같은 관심사에 들어갈 수 있다.
 
-## 화면 구성
+첫 관심사인 주식 분석은 기존 PIN 인증을 거쳐 열린다. 새로운 관심사는 [관심사 목록](../frontend/src/components/space-dashboard/interests.ts)에 제목, 설명, 주소, 아이콘을 추가하면 홈과 메뉴에 함께 표시된다.
 
-- **요약과 방문자 추이** — 공식 블록의 카드 네 개와 기간 선택형 영역 차트를 사용한다. 수치와 방문 기록은 템플릿에 포함된 예시다.
-- **컬렉션** — 실제 콘텐츠의 이름, 유형, 설명, 연결 주소를 보여준다. 새로운 관심사는 이 목록에 추가할 수 있다.
-- **예시 문서** — 레이아웃을 살펴볼 수 있도록 공식 블록의 문서 데이터를 별도 탭에 제공한다. 제목 검색과 페이지 이동을 지원한다.
-
-홈은 기존 Next.js 프로젝트의 공통 UI 컴포넌트를 사용한다. 공식 레지스트리에서 가져온 페이지 구성, 사이드바, 카드, 차트에 한국어 레이블과 실제 탐색 경로를 적용했다. [원본 데모](https://ui.shadcn.com/view/new-york-v4/dashboard-01) · [공식 소스 레지스트리](https://ui.shadcn.com/r/styles/new-york-v4/dashboard-01.json) · [라이선스](../frontend/src/components/space-dashboard/LICENSE)
+[원본 데모](https://ui.shadcn.com/view/new-york-v4/dashboard-01) · [라이선스](../frontend/src/components/space-dashboard/LICENSE)

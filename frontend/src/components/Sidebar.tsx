@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { operationsRequest, OperationsOverview } from '@/lib/operations';
-import { Star, ThumbsDown, Settings, TrendingUp, ShoppingCart, ThumbsUp, Eye, AlertCircle, Trash2, LogOut, User, Globe, UserCircle, Menu, Moon, Sun, Target } from 'lucide-react';
+import { Star, ThumbsDown, Settings, TrendingUp, ShoppingCart, ThumbsUp, Eye, AlertCircle, Trash2, LogOut, User, Globe, UserCircle, Menu, Moon, Sun, Target, House } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import Link from 'next/link';
 import { useTheme } from 'next-themes';
@@ -55,6 +55,7 @@ export default function Sidebar({ favoriteCount = 0, dislikeCount = 0 }: Sidebar
   };
 
   const baseNavigation: NavItem[] = [
+    { name: '공간 홈', href: '/', icon: House },
     { name: '종목', href: '/stocks', icon: Globe },
     { name: '주간 추천', href: '/recommendations', icon: Star },
     { name: '90일', href: '/ma90', icon: Target },
