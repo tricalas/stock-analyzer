@@ -1,16 +1,12 @@
 import Link from "next/link"
-import { ArrowUpRight, Orbit } from "lucide-react"
-import ThemeToggle from "@/components/ThemeToggle"
+import { ArrowUpRight } from "lucide-react"
+import AppLayout from "@/components/AppLayout"
 import { interests } from "@/components/space-dashboard/interests"
 
 export default function Home() {
   return (
-    <main className="min-h-svh bg-background text-foreground">
-      <div className="mx-auto max-w-6xl px-6 sm:px-10">
-        <header className="flex h-16 items-center justify-between border-b">
-          <Orbit className="size-6" aria-hidden="true" />
-          <ThemeToggle />
-        </header>
+    <AppLayout home>
+      <div className="mx-auto w-full max-w-6xl px-6 sm:px-10">
         <section aria-labelledby="space-title" className="relative isolate overflow-hidden border-b py-14 sm:py-20">
           <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 -z-10 w-2/5 opacity-35 [background-image:radial-gradient(var(--muted-foreground)_1px,transparent_1px)] [background-size:12px_12px] [mask-image:linear-gradient(to_right,transparent,black)]" />
           <h1 id="space-title" className="text-5xl font-semibold tracking-tighter sm:text-7xl">Tricalas Space</h1>
@@ -36,6 +32,6 @@ export default function Home() {
           </ul>
         </section>
       </div>
-    </main>
+    </AppLayout>
   )
 }

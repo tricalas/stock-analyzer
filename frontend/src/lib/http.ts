@@ -1,7 +1,17 @@
 export const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000').replace(/\/$/, '');
 
+function isMenuPath(path: string | null) {
+  return !!path && /^\/[a-z0-9-]+$/.test(path) && path !== '/login' && path !== '/stocks';
+}
+
+export function loginDestination(next: string | null) {
+  if (next === 'stock-dashboard') return '/stocks/dashboard';
+  return next && isMenuPath(next) ? next : '/stocks';
+}
+
 export function loginPath(pathname: string) {
-  return pathname === '/stocks/dashboard' ? '/login?next=stock-dashboard' : '/login';
+  if (pathname === '/stocks/dashboard') return '/login?next=stock-dashboard';
+  return isMenuPath(pathname) ? '/login?next=' + encodeURIComponent(pathname) : '/login';
 }
 
 /** One transport for authenticated fetch calls, including admin pages. */

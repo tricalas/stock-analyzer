@@ -10,7 +10,7 @@ function moduleUrl(path, replacements = {}) {
   return 'data:text/javascript;base64,' + Buffer.from(outputText).toString('base64');
 }
 const httpUrl = moduleUrl('../src/lib/http.ts');
-const { apiFetch } = await import(httpUrl);
+const { apiFetch, loginPath, loginDestination } = await import(httpUrl);
 const { waitForTask } = await import(moduleUrl('../src/lib/tasks.ts', { "'./http'": JSON.stringify(httpUrl) }));
 
 function browser(token = 'test-token') {
@@ -45,6 +45,14 @@ test('expired session at the stock dashboard preserves the destination for sign-
   globalThis.fetch = async () => new Response('{}', { status: 401 });
   await apiFetch('https://example.test/api/auth/me');
   assert.equal(state.redirected(), '/login?next=stock-dashboard');
+});
+
+test('home menu destinations survive PIN sign-in', () => {
+  for (const path of ['/stocks/dashboard', '/stocks', '/recommendations', '/signals', '/backtest', '/ma90', '/ma200']) {
+    const next = new URL(loginPath(path), 'https://example.test').searchParams.get('next');
+    assert.equal(loginDestination(next), path);
+  }
+  assert.equal(loginDestination('//example.test'), '/stocks');
 });
 
 test('invalid PIN does not redirect away from login', async () => {

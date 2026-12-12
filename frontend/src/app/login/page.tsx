@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { loginDestination } from '@/lib/http';
 import { useAuth } from '@/contexts/AuthContext';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -25,7 +26,7 @@ export default function LoginPage() {
   useEffect(() => {
     if (!loading && isAuthenticated) {
       const next = new URLSearchParams(window.location.search).get('next');
-      router.replace(next === 'stock-dashboard' ? '/stocks/dashboard' : '/stocks');
+      router.replace(loginDestination(next));
     }
   }, [isAuthenticated, loading, router]);
 
