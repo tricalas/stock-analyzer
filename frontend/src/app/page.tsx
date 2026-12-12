@@ -1,16 +1,14 @@
 import Link from "next/link"
 import { ArrowUpRight } from "lucide-react"
 import AppLayout from "@/components/AppLayout"
+import { SpaceBanner } from "@/components/space-dashboard/space-banner"
 import { interests } from "@/components/space-dashboard/interests"
 
 export default function Home() {
   return (
     <AppLayout publicView>
       <div className="mx-auto w-full max-w-6xl px-6 sm:px-10">
-        <section aria-labelledby="space-title" className="relative isolate overflow-hidden border-b py-14 sm:py-20">
-          <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 -z-10 w-2/5 opacity-35 [background-image:radial-gradient(var(--muted-foreground)_1px,transparent_1px)] [background-size:12px_12px] [mask-image:linear-gradient(to_right,transparent,black)]" />
-          <h1 id="space-title" className="text-5xl font-semibold tracking-tighter sm:text-7xl">Tricalas Space</h1>
-        </section>
+        <SpaceBanner />
         <section id="collection" aria-labelledby="interests-title" className="py-8 sm:py-10">
           <h2 id="interests-title" className="mb-5 text-2xl font-semibold tracking-tight">내 관심사</h2>
           <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
