@@ -148,6 +148,13 @@ NEXT_PUBLIC_API_URL=http://localhost:8000  # 로컬 개발
 # NEXT_PUBLIC_API_URL=https://your-backend-url.com  # 프로덕션
 ```
 
+로컬 미리보기에서 실서비스 계정으로 로그인하려면 `frontend/.env.local`에 다음 두 값을 설정하고 개발 서버를 다시 시작합니다. 프로덕션 빌드로 미리 볼 때는 다시 빌드합니다. 로그인과 주식 데이터 요청은 로컬 서버를 거쳐 지정한 백엔드로 전달됩니다.
+
+```env
+NEXT_PUBLIC_API_URL=/backend
+LOCAL_API_PROXY_URL=https://your-backend-url.com
+```
+
 ### Backend (.env)
 ```env
 DATABASE_URL=postgresql://user:password@localhost/stock_analyzer
