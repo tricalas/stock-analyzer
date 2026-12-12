@@ -1,7 +1,7 @@
 import axios from 'axios';
 import type { Freshness } from './freshness';
 
-import { API_BASE_URL } from './http';
+import { API_BASE_URL, loginPath } from './http';
 
 const api = axios.create({
   baseURL: API_BASE_URL,
@@ -29,7 +29,7 @@ api.interceptors.response.use(
       // Token expired or invalid
       if (typeof window !== 'undefined') {
         localStorage.removeItem('auth_token');
-        window.location.href = '/login';
+        window.location.href = loginPath(window.location.pathname);
       }
     }
     return Promise.reject(error);

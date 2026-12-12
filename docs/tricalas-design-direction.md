@@ -1,7 +1,7 @@
-# Tricalas Space · 관심사 홈
+# Tricalas Space · 홈과 주식 분석
 
-공식 shadcn/ui의 New York v4 대시보드 디자인을 사용한다. 공개 홈에는 등록한 관심사를 카드로 보여주고, 카드를 누르면 해당 콘텐츠나 도구가 열린다. 데스크톱에서는 접이식 사이드바로, 모바일에서는 상단 메뉴 버튼으로도 같은 관심사에 들어갈 수 있다.
+공개 첫 페이지(`/`)에서 사이트 이름과 관심사 카드를 한눈에 볼 수 있다. 새 관심사는 [관심사 목록](../frontend/src/components/space-dashboard/interests.ts)에 제목, 설명, 주소, 아이콘을 등록한다.
 
-첫 관심사인 주식 분석은 기존 PIN 인증을 거쳐 열린다. 새로운 관심사는 [관심사 목록](../frontend/src/components/space-dashboard/interests.ts)에 제목, 설명, 주소, 아이콘을 추가하면 홈과 메뉴에 함께 표시된다.
+주식 분석 카드는 별도 대시보드(`/stocks/dashboard`)로 연결된다. 로그인이 필요하면 기존 PIN 인증 후 해당 대시보드에 도착한다. 이 화면은 공식 shadcn/ui New York v4 대시보드의 접이식 사이드바, 카드와 표를 사용한다. 미국 시가총액 상위 종목은 기존 주식 API에서 가져온다. 종목 목록(`/stocks`), 주간 추천, 시그널, 백테스트를 열거나 ‘공간 홈’으로 돌아갈 수 있다.
 
 [원본 데모](https://ui.shadcn.com/view/new-york-v4/dashboard-01) · [라이선스](../frontend/src/components/space-dashboard/LICENSE)

@@ -7,7 +7,7 @@ import {
   SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar,
 } from "@/components/ui/sidebar"
 
-import { interests } from "./interests"
+import { stockTools } from "./stock-tools"
 
 export function AppSidebar(props: React.ComponentProps<typeof Sidebar>) {
   const { setOpenMobile } = useSidebar()
@@ -28,20 +28,20 @@ export function AppSidebar(props: React.ComponentProps<typeof Sidebar>) {
         </SidebarMenu>
       </SidebarHeader>
       <SidebarContent>
-        <nav aria-label="공간 탐색">
+        <nav aria-label="주식 대시보드 탐색">
           <SidebarGroup>
             <SidebarMenu>
               <SidebarMenuItem>
                 <SidebarMenuButton asChild className="mb-2 bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground">
-                  <Link href="/" aria-current="page" onClick={closeMenu}><House aria-hidden="true" />홈</Link>
+                  <Link href="/" onClick={closeMenu}><House aria-hidden="true" />공간 홈</Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
             </SidebarMenu>
           </SidebarGroup>
           <SidebarGroup>
-            <SidebarGroupLabel>관심사</SidebarGroupLabel>
+            <SidebarGroupLabel>주식 분석</SidebarGroupLabel>
             <SidebarMenu>
-              {interests.map(({ title, href, icon: Icon }) => (
+              {stockTools.map(({ title, href, icon: Icon }) => (
                 <SidebarMenuItem key={href}>
                   <SidebarMenuButton asChild>
                     <Link href={href} prefetch={false} onClick={closeMenu}><Icon />{title}</Link>

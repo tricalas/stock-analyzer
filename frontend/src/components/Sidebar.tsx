@@ -56,6 +56,7 @@ export default function Sidebar({ favoriteCount = 0, dislikeCount = 0 }: Sidebar
 
   const baseNavigation: NavItem[] = [
     { name: '공간 홈', href: '/', icon: House },
+    { name: '주식 대시보드', href: '/stocks/dashboard', icon: TrendingUp },
     { name: '종목', href: '/stocks', icon: Globe },
     { name: '주간 추천', href: '/recommendations', icon: Star },
     { name: '90일', href: '/ma90', icon: Target },

@@ -39,6 +39,14 @@ test('expired authentication clears the session and redirects', async () => {
   assert.equal(state.redirected(), '/login');
 });
 
+test('expired session at the stock dashboard preserves the destination for sign-in', async () => {
+  const state = browser();
+  globalThis.window.location.pathname = '/stocks/dashboard';
+  globalThis.fetch = async () => new Response('{}', { status: 401 });
+  await apiFetch('https://example.test/api/auth/me');
+  assert.equal(state.redirected(), '/login?next=stock-dashboard');
+});
+
 test('invalid PIN does not redirect away from login', async () => {
   const state = browser();
   globalThis.fetch = async () => new Response('{}', { status: 401 });

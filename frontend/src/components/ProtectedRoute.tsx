@@ -1,5 +1,6 @@
 'use client';
 
+import { loginPath } from '@/lib/http';
 import { useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useRouter, usePathname } from 'next/navigation';
@@ -11,7 +12,7 @@ export default function ProtectedRoute({ children }: { children: React.ReactNode
 
   useEffect(() => {
     if (!loading && !isAuthenticated && pathname !== '/login') {
-      router.replace('/login');
+      router.replace(loginPath(pathname));
     }
   }, [isAuthenticated, loading, router, pathname]);
 

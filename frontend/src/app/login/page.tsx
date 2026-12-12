@@ -24,7 +24,8 @@ export default function LoginPage() {
   // Redirect if already authenticated
   useEffect(() => {
     if (!loading && isAuthenticated) {
-      router.replace('/stocks');
+      const next = new URLSearchParams(window.location.search).get('next');
+      router.replace(next === 'stock-dashboard' ? '/stocks/dashboard' : '/stocks');
     }
   }, [isAuthenticated, loading, router]);
 
