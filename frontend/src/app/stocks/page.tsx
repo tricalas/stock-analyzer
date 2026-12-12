@@ -167,8 +167,8 @@ export default function Home() {
 
   return (
     <AppLayout>
-      <div className="p-4 lg:p-6 space-y-4">
-        {/* Header */}
+      <div className="space-y-6">
+        <h1 className="space-page-title">종목 목록</h1>
         <div className="flex flex-col lg:flex-row lg:items-center gap-3">
           {/* Desktop */}
           <div className="hidden lg:flex items-center gap-4 flex-1">
@@ -249,7 +249,7 @@ export default function Home() {
         </div>
 
         {/* Content */}
-        <div className="bg-card rounded-xl overflow-hidden border border-border">
+        <div className="space-panel overflow-hidden">
           {isLoading ? (
             <div className="flex flex-col items-center justify-center py-20">
               <div className="animate-spin rounded-full h-10 w-10 border-2 border-primary border-t-transparent"></div>

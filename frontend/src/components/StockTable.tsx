@@ -3,7 +3,7 @@
 import React from 'react';
 import { Stock } from '@/lib/api';
 import StockItem from './StockItem';
-import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
+import { Table, TableHeader, TableHead, TableRow, TableBody } from '@/components/ui/table';
 
 interface StockTableProps {
   stocks: Stock[];
@@ -26,52 +26,49 @@ const StockTable = React.memo<StockTableProps>(({
     <>
       {/* Desktop Table View */}
       <div className="hidden lg:block">
-        <ScrollArea className="w-full">
-          <table className="w-full">
-            <thead className="bg-muted/50 sticky top-0">
-              <tr className="border-b">
-                <th className="h-10 px-4 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                  종목명
-                </th>
-                <th className="h-10 px-4 text-right text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                  {(stocks[0]?.ma_snapshot_date || stocks[0]?.ma90_snapshot_date) ? '기준일 종가' : '전일비'}
-                </th>
-                <th className="h-10 px-4 text-right text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                  등락률
-                </th>
-                <th className="h-10 px-4 text-right text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                  {stocks[0]?.ma_period ?? 90}일선
-                </th>
-                {stocks[0]?.ma_periods?.length === 2 && <th className="h-10 px-4 text-right text-xs font-medium text-muted-foreground uppercase tracking-wider">90일선</th>}
-                <th className="h-10 px-4 text-right text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                  시총
-                </th>
-                <th className="h-10 px-4 text-center text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                  거래소
-                </th>
-                <th className="h-10 px-4 text-center text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                  태그
-                </th>
-                <th className="h-10 w-10 px-2"></th>
-              </tr>
-            </thead>
-            <tbody className="divide-y">
-              {stocks.map((stock) => (
-                <StockItem
-                  key={stock.id}
-                  stock={stock}
-                  onStockClick={onStockClick}
-                  onShowChart={onShowChart}
-                  onStockDeleted={onStockDeleted}
-                  onFavoriteChanged={onFavoriteChanged}
-                  onDislikeChanged={onDislikeChanged}
-                  viewMode="table"
-                />
-              ))}
-            </tbody>
-          </table>
-          <ScrollBar orientation="horizontal" />
-        </ScrollArea>
+        <Table>
+          <TableHeader className="bg-muted/50 sticky top-0">
+            <TableRow>
+              <TableHead className="px-4 text-left">
+                종목명
+              </TableHead>
+              <TableHead className="px-4 text-right">
+                {(stocks[0]?.ma_snapshot_date || stocks[0]?.ma90_snapshot_date) ? '기준일 종가' : '전일비'}
+              </TableHead>
+              <TableHead className="px-4 text-right">
+                등락률
+              </TableHead>
+              <TableHead className="px-4 text-right">
+                {stocks[0]?.ma_period ?? 90}일선
+              </TableHead>
+              {stocks[0]?.ma_periods?.length === 2 && <TableHead className="px-4 text-right">90일선</TableHead>}
+              <TableHead className="px-4 text-right">
+                시총
+              </TableHead>
+              <TableHead className="px-4 text-center">
+                거래소
+              </TableHead>
+              <TableHead className="px-4 text-center">
+                태그
+              </TableHead>
+              <TableHead className="h-10 w-10 px-2"></TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody className="divide-y">
+            {stocks.map((stock) => (
+              <StockItem
+                key={stock.id}
+                stock={stock}
+                onStockClick={onStockClick}
+                onShowChart={onShowChart}
+                onStockDeleted={onStockDeleted}
+                onFavoriteChanged={onFavoriteChanged}
+                onDislikeChanged={onDislikeChanged}
+                viewMode="table"
+              />
+            ))}
+          </TableBody>
+        </Table>
       </div>
 
       {/* Mobile List View */}

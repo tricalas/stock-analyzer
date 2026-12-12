@@ -219,7 +219,7 @@ export default function HistoryCollectionPage() {
     <div className="space-y-6">
       {/* Header */}
       <div>
-        <h1 className="text-2xl font-bold text-foreground">히스토리 수집</h1>
+        <h1 className="space-page-title">히스토리 수집</h1>
         <p className="text-sm text-muted-foreground mt-1">
           KIS API에서 종목별 일봉 데이터(OHLCV)를 수집합니다. 스마트 수집으로 중복 API 호출을 최소화합니다.
         </p>

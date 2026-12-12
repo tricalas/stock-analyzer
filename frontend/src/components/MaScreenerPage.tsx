@@ -9,6 +9,7 @@ import { Target, CalendarDays } from 'lucide-react';
 import ScrollToTopButton from '@/components/atoms/ScrollToTopButton';
 import { openNaverChartNewTab } from '@/lib/naverStock';
 import { Toaster } from '@/components/ui/sonner';
+import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 
 const modes: { value: Ma90Mode; label: string }[] = [
@@ -56,13 +57,13 @@ export default function MaScreenerPage({ period }: { period: 90 | 200 }) {
   const handleChanged = () => { queryClient.invalidateQueries({ queryKey: ['stocks'] }); };
   return (
     <AppLayout>
-      <div className="p-4 lg:p-6 space-y-4">
+      <div className="space-y-6">
         <div className="space-y-1">
-          <h2 className="text-lg font-bold">{period === 200 ? '200/90' : '90'}일선 스크리너</h2>
+          <h1 className="space-page-title">{period === 200 ? '200/90' : '90'}일선 스크리너</h1>
           <p className="text-sm text-muted-foreground">미국 주식 · {period === 200 ? '기준일 종가가 200일선과 90일선 각각 ±2% 이내인 종목 (두 조건 동시 충족)' : '기준일 종가가 90거래일 이동평균선 ±2% 이내인 종목'}</p>
           <p className="text-sm text-muted-foreground">매 거래일 장 마감 후 수집이 끝나면 기록합니다. {period === 200 ? '주간 신규는 일주일 전에는 두 조건을 함께 충족하지 않았지만 기준일에는 둘 다 충족하는 종목입니다.' : '주간 신규는 일주일 전에는 조건 밖이었지만 기준일에는 충족하는 종목입니다.'}</p>
         </div>
-        <div className="rounded-xl border bg-card p-4 space-y-4">
+        <div className="space-panel p-4 space-y-4">
           <div className="flex flex-wrap gap-3 items-center">
             <label className="flex items-center gap-2 text-sm font-medium">
               <CalendarDays className="size-4" /> 기준일
@@ -73,8 +74,8 @@ export default function MaScreenerPage({ period }: { period: 90 | 200 }) {
               </select>
             </label>
             {selectedDate && <Button variant="ghost" size="sm" onClick={() => setSelectedDate('')}>최신 기록</Button>}
-            <input aria-label="종목 검색" placeholder="종목명 또는 티커 검색" value={searchInput} onChange={e => setSearchInput(e.target.value)}
-              className="bg-background border rounded-md px-3 py-2 text-sm w-full sm:w-60" />
+            <Input aria-label="종목 검색" placeholder="종목명 또는 티커 검색" value={searchInput} onChange={e => setSearchInput(e.target.value)}
+              className="w-full sm:w-60" />
           </div>
           <div className="flex flex-wrap gap-2" role="group" aria-label="목록 구분">
             {modes.map(m => <Button key={m.value} size="sm" variant={mode === m.value ? 'default' : 'outline'} aria-pressed={mode === m.value} onClick={() => setMode(m.value)}>
@@ -90,7 +91,7 @@ export default function MaScreenerPage({ period }: { period: 90 | 200 }) {
           </div>}
           {dates.data && dates.data.dates[0]?.session_date !== dates.data.expected_session && <p className="text-sm text-amber-600 dark:text-amber-400">{dates.data.expected_session} 기록을 준비 중입니다. 수집 완료 후 자동으로 반영됩니다.</p>}
         </div>
-        <div className="bg-card rounded-xl overflow-hidden border border-border">
+        <div className="space-panel overflow-hidden">
           {loading ? <div className="text-center py-20 text-sm text-muted-foreground">날짜별 기록을 불러오는 중...</div> : failed ? (
             <div className="text-center py-16 space-y-3"><p className="text-destructive">기록을 불러오지 못했습니다.</p><Button variant="outline" onClick={() => { dates.refetch(); refetch(); }}>다시 시도</Button></div>
           ) : stocks.length ? <>

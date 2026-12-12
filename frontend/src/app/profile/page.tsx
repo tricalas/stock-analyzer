@@ -114,11 +114,11 @@ export default function ProfilePage() {
   return (
     <AppLayout>
       <Toaster position="top-center" />
-      <div className="p-4 lg:p-6">
-        <div className="max-w-2xl mx-auto space-y-6">
+      <div>
+        <div className="max-w-2xl space-y-6">
           {/* Header */}
           <div>
-            <h1 className="text-2xl font-bold">내 프로필</h1>
+            <h1 className="space-page-title">내 프로필</h1>
             <p className="text-sm text-muted-foreground mt-1">
               계정 정보를 확인하고 관리합니다.
             </p>

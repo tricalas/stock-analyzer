@@ -136,9 +136,9 @@ export default function TagsManagement() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold">태그 관리</h1>
+          <h1 className="space-page-title">태그 관리</h1>
           <p className="text-sm text-muted-foreground mt-1">
             종목을 분류하기 위한 태그를 관리합니다.
           </p>

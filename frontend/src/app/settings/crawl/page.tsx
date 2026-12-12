@@ -204,7 +204,7 @@ export default function StockCrawlPage() {
     <div className="space-y-6">
       {/* Header */}
       <div>
-        <h1 className="text-2xl font-bold text-foreground">종목 수집</h1>
+        <h1 className="space-page-title">종목 수집</h1>
         <p className="text-sm text-muted-foreground mt-1">
           Naver Finance에서 NASDAQ/NYSE 종목의 현재가, 등락률, 시가총액을 수집합니다.
         </p>

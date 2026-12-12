@@ -333,7 +333,7 @@ export default function SignalAnalysisPage() {
     <div className="space-y-6">
       {/* Header */}
       <div>
-        <h1 className="text-2xl font-bold text-foreground">시그널 분석</h1>
+        <h1 className="space-page-title">시그널 분석</h1>
         <p className="text-sm text-muted-foreground mt-1">
           가격 데이터를 분석하여 매수/매도 시그널을 생성합니다.
         </p>

@@ -114,7 +114,8 @@ export function SpaceSidebar({ adminLinks = [], tagLinks = [] }: { adminLinks?: 
               </SidebarGroup>}
               {interest && <MenuGroup label={interest.menuLabel} links={interest.menu} />}
               {panel === "/stocks/dashboard" && tagLinks.length > 0 && <MenuGroup label="내 태그" links={tagLinks} />}
-              {panel === "account" && isAuthenticated && <MenuGroup label={user?.nickname || "내 계정"} links={[profileLink, ...adminLinks]} />}
+              {panel === "account" && isAuthenticated && <MenuGroup label={user?.nickname || "내 계정"} links={[profileLink]} />}
+              {panel === "account" && adminLinks.length > 0 && <MenuGroup label="관리자 설정" links={adminLinks} />}
               {panel === "account" && !loading && !isAuthenticated && <SidebarGroup>
                 <SidebarMenuButton asChild>
                   <Link href={pathname === "/login" ? "#" : "/login"} onClick={event => {

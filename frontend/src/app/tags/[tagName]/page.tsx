@@ -96,16 +96,16 @@ export default function TagPage() {
 
   return (
     <AppLayout>
-      <div className="p-4 lg:p-6 space-y-4">
+      <div className="space-y-6">
         {/* Header */}
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-bold">
+          <h1 className="space-page-title">
             {tagInfo ? tagInfo.display_name : tagName}
-          </h2>
+          </h1>
         </div>
 
         {/* Content */}
-        <div className="bg-card rounded-xl overflow-hidden border border-border">
+        <div className="space-panel overflow-hidden">
           {isLoading ? (
             <div className="flex flex-col items-center justify-center py-20">
               <div className="animate-spin rounded-full h-10 w-10 border-2 border-primary border-t-transparent"></div>

@@ -1,5 +1,7 @@
 'use client';
 
+import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table';
+
 import { useState, useEffect } from 'react';
 import { Plus, Trash2, Shield, User as UserIcon, Loader2 } from 'lucide-react';
 import { userApi } from '@/lib/api';
@@ -85,9 +87,9 @@ export default function UserManagement() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold">사용자 관리</h1>
+          <h1 className="space-page-title">사용자 관리</h1>
           <p className="text-sm text-muted-foreground mt-1">
             등록된 사용자를 관리하고 새 사용자를 추가할 수 있습니다.
           </p>
@@ -152,95 +154,93 @@ export default function UserManagement() {
 
       {/* Users Table */}
       <Card>
-        <div className="overflow-x-auto">
-          <table className="w-full">
-            <thead className="bg-muted/50">
-              <tr>
-                <th className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                  닉네임
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                  권한
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                  생성일
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                  마지막 로그인
-                </th>
-                <th className="px-6 py-3 text-right text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                  작업
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {isLoading ? (
-                <tr>
-                  <td colSpan={5} className="px-6 py-8 text-center">
-                    <div className="flex items-center justify-center gap-2">
-                      <Loader2 className="h-5 w-5 animate-spin text-primary" />
-                      <span className="text-muted-foreground">로딩 중...</span>
-                    </div>
-                  </td>
-                </tr>
-              ) : users.length === 0 ? (
-                <tr>
-                  <td colSpan={5} className="px-6 py-8 text-center text-muted-foreground">
-                    등록된 사용자가 없습니다.
-                  </td>
-                </tr>
-              ) : (
-                users.map((user) => (
-                  <tr key={user.id} className="hover:bg-muted/50 transition-colors">
-                    <td className="px-6 py-4">
-                      <div className="flex items-center gap-2">
-                        <UserIcon className="w-4 h-4 text-muted-foreground" />
-                        <span className="font-medium">{user.nickname}</span>
-                        {user.id === currentUser?.id && (
-                          <Badge variant="secondary" className="text-xs">나</Badge>
-                        )}
-                      </div>
-                    </td>
-                    <td className="px-6 py-4">
-                      {user.is_admin ? (
-                        <Badge className="bg-amber-500/20 text-amber-600 dark:text-amber-400 hover:bg-amber-500/30">
-                          <Shield className="w-3 h-3 mr-1" />
-                          관리자
-                        </Badge>
-                      ) : (
-                        <span className="text-sm text-muted-foreground">일반</span>
+        <Table>
+          <TableHeader className="bg-muted/50">
+            <TableRow>
+              <TableHead className="px-6 py-3 text-left text-xs font-medium text-muted-foreground">
+                닉네임
+              </TableHead>
+              <TableHead className="px-6 py-3 text-left text-xs font-medium text-muted-foreground">
+                권한
+              </TableHead>
+              <TableHead className="px-6 py-3 text-left text-xs font-medium text-muted-foreground">
+                생성일
+              </TableHead>
+              <TableHead className="px-6 py-3 text-left text-xs font-medium text-muted-foreground">
+                마지막 로그인
+              </TableHead>
+              <TableHead className="px-6 py-3 text-right text-xs font-medium text-muted-foreground">
+                작업
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody className="divide-y divide-border">
+            {isLoading ? (
+              <TableRow>
+                <TableCell colSpan={5} className="px-6 py-8 text-center">
+                  <div className="flex items-center justify-center gap-2">
+                    <Loader2 className="h-5 w-5 animate-spin text-primary" />
+                    <span className="text-muted-foreground">로딩 중...</span>
+                  </div>
+                </TableCell>
+              </TableRow>
+            ) : users.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={5} className="px-6 py-8 text-center text-muted-foreground">
+                  등록된 사용자가 없습니다.
+                </TableCell>
+              </TableRow>
+            ) : (
+              users.map((user) => (
+                <TableRow key={user.id} className="hover:bg-muted/50 transition-colors">
+                  <TableCell className="px-6 py-4">
+                    <div className="flex items-center gap-2">
+                      <UserIcon className="w-4 h-4 text-muted-foreground" />
+                      <span className="font-medium">{user.nickname}</span>
+                      {user.id === currentUser?.id && (
+                        <Badge variant="secondary" className="text-xs">나</Badge>
                       )}
-                    </td>
-                    <td className="px-6 py-4 text-sm text-muted-foreground">
-                      {formatDate(user.created_at)}
-                    </td>
-                    <td className="px-6 py-4 text-sm text-muted-foreground">
-                      {formatDate(user.last_login)}
-                    </td>
-                    <td className="px-6 py-4 text-right">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => handleDeleteUser(user.id, user.nickname)}
-                        disabled={user.id === currentUser?.id}
-                        className="text-destructive hover:text-destructive"
-                        title={user.id === currentUser?.id ? '자신은 삭제할 수 없습니다' : '사용자 삭제'}
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </Button>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+                    </div>
+                  </TableCell>
+                  <TableCell className="px-6 py-4">
+                    {user.is_admin ? (
+                      <Badge className="bg-amber-500/20 text-amber-600 dark:text-amber-400 hover:bg-amber-500/30">
+                        <Shield className="w-3 h-3 mr-1" />
+                        관리자
+                      </Badge>
+                    ) : (
+                      <span className="text-sm text-muted-foreground">일반</span>
+                    )}
+                  </TableCell>
+                  <TableCell className="px-6 py-4 text-sm text-muted-foreground">
+                    {formatDate(user.created_at)}
+                  </TableCell>
+                  <TableCell className="px-6 py-4 text-sm text-muted-foreground">
+                    {formatDate(user.last_login)}
+                  </TableCell>
+                  <TableCell className="px-6 py-4 text-right">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => handleDeleteUser(user.id, user.nickname)}
+                      disabled={user.id === currentUser?.id}
+                      className="text-destructive hover:text-destructive"
+                      title={user.id === currentUser?.id ? '자신은 삭제할 수 없습니다' : '사용자 삭제'}
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              ))
+            )}
+          </TableBody>
+        </Table>
       </Card>
 
       {/* Info Box */}
-      <Card className="bg-blue-500/10 border-blue-500/20">
+      <Card className="bg-muted/50">
         <CardContent className="py-4">
-          <p className="text-sm text-blue-600 dark:text-blue-400">
+          <p className="text-sm text-muted-foreground">
             <strong>안내:</strong> 관리자만 새로운 사용자를 생성할 수 있습니다. 사용자는 닉네임과 6자리 PIN으로 로그인할 수 있습니다.
           </p>
         </CardContent>

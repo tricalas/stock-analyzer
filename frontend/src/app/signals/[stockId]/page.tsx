@@ -117,7 +117,7 @@ export default function StockMAAnalysisPage() {
 
   return (
     <AppLayout>
-      <div className="p-4 lg:p-6 space-y-6">
+      <div className="space-y-6">
         {/* Header */}
         <div className="flex items-center gap-4">
           <Button
@@ -132,7 +132,7 @@ export default function StockMAAnalysisPage() {
           {data && (
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-3 flex-wrap">
-                <h1 className="text-xl font-bold truncate">{data.name}</h1>
+                <h1 className="space-page-title truncate">{data.name}</h1>
               <FreshnessDetails value={data?.freshness}/>
                 <span className="text-muted-foreground">{data.symbol}</span>
                 {getAlignmentBadge(data.alignment)}

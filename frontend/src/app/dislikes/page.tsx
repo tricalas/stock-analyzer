@@ -46,14 +46,14 @@ export default function Dislikes() {
 
   return (
     <AppLayout>
-      <div className="p-4 lg:p-8 space-y-6">
+      <div className="space-y-6">
         {/* Header */}
         <div className="flex items-center justify-between">
-          <h2 className="text-xl font-bold text-foreground">관심 없음</h2>
+          <h1 className="space-page-title">관심 없음</h1>
         </div>
 
         {/* Stocks Table */}
-        <div className="bg-card shadow-lg rounded-xl overflow-hidden border border-border">
+        <div className="space-panel overflow-hidden">
           {isLoading ? (
             <div className="flex flex-col items-center justify-center py-24">
               <div className="animate-spin rounded-full h-8 w-8 border-2 border-primary border-t-transparent"></div>

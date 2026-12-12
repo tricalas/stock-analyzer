@@ -316,7 +316,7 @@ const StockItem = React.memo<StockItemProps>(({
                 className={cn(
                   "shrink-0 flex items-center gap-1 text-xs px-2 py-1 rounded-full border transition-colors",
                   hasTag
-                    ? "border-purple-500 bg-purple-500 text-white"
+                    ? "border-primary bg-primary text-primary-foreground"
                     : "border-border text-muted-foreground hover:text-foreground"
                 )}
               >
@@ -448,7 +448,7 @@ const StockItem = React.memo<StockItemProps>(({
                 className={cn(
                   "inline-flex items-center gap-1 text-xs px-2 py-1 rounded-full border transition-colors",
                   hasTag
-                    ? "border-purple-500 bg-purple-500 text-white"
+                    ? "border-primary bg-primary text-primary-foreground"
                     : "border-border text-muted-foreground hover:text-foreground hover:border-foreground/50"
                 )}
               >

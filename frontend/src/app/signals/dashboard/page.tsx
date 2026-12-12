@@ -3,6 +3,7 @@
 import { apiFetch, API_BASE_URL } from '@/lib/http';
 
 import { useQuery } from '@tanstack/react-query';
+import { chartTooltipStyle } from '@/components/space-dashboard/chart-theme';
 import AppLayout from '@/components/AppLayout';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -136,12 +137,12 @@ export default function SignalDashboardPage() {
 
   return (
     <AppLayout>
-      <div className="p-4 lg:p-6 space-y-6">
+      <div className="space-y-6">
         {/* Header */}
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <PieChart className="h-6 w-6 text-primary" />
-            <h1 className="text-xl font-bold">시그널 대시보드</h1>
+            <h1 className="space-page-title">시그널 대시보드</h1>
           </div>
           <Button
             variant="outline"
@@ -272,7 +273,7 @@ export default function SignalDashboardPage() {
                               <Cell key={`cell-${index}`} fill={entry.color} />
                             ))}
                           </Pie>
-                          <Tooltip />
+                          <Tooltip contentStyle={chartTooltipStyle} />
                         </RechartsPie>
                       </ResponsiveContainer>
                     </div>
@@ -294,10 +295,10 @@ export default function SignalDashboardPage() {
                     <div className="h-[300px]">
                       <ResponsiveContainer width="100%" height="100%">
                         <BarChart data={barData}>
-                          <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
+                          <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" className="stroke-muted" />
                           <XAxis dataKey="name" />
                           <YAxis />
-                          <Tooltip />
+                          <Tooltip contentStyle={chartTooltipStyle} />
                           <Bar dataKey="count" name="시그널 수">
                             {barData.map((entry, index) => (
                               <Cell key={`cell-${index}`} fill={entry.fill} />

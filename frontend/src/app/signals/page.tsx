@@ -85,15 +85,15 @@ export default function SignalsPage() {
     <Button variant="ghost" size="icon" onClick={() => void favorite(signal)} className="h-8 w-8" aria-label={`${signal.name} 관심종목 추가`}><Star className="h-4 w-4"/></Button>
   </div>;
 
-  return <AppLayout><div className="p-4 lg:p-6 space-y-5 max-w-[1600px] mx-auto">
+  return <AppLayout><div className="space-y-6">
     <div className="flex items-start justify-between gap-3">
-      <div><h1 className="text-xl font-semibold">시그널 탐색</h1><p className="mt-1 text-sm text-muted-foreground">확정 일봉과 최신 분석으로 확인된 신호를 찾아보세요.</p></div>
+      <div><h1 className="space-page-title">시그널 탐색</h1><p className="mt-1 text-sm text-muted-foreground">확정 일봉과 최신 분석으로 확인된 신호를 찾아보세요.</p></div>
       <Button variant="outline" size="sm" onClick={() => void refetch()} disabled={isFetching} aria-label="시그널 새로고침"><RefreshCw className={cn('h-4 w-4 mr-2', isFetching && 'animate-spin')}/>새로고침</Button>
     </div>
     <div className="flex gap-2" role="group" aria-label="분석 종류">
       {(['ma','trendline'] as const).map(value => <Button key={value} variant={category === value ? 'default' : 'outline'} aria-pressed={category === value} onClick={() => { setCategory(value); setStrategy('all'); }}>{value === 'ma' ? '이동평균 MA' : '추세선·패턴'}</Button>)}
     </div>
-    <section aria-label="신호 필터" className="rounded-xl border bg-card p-4 space-y-3">
+    <section aria-label="신호 필터" className="space-panel p-4 space-y-3">
       <div className="grid grid-cols-2 lg:grid-cols-6 gap-3">
         <label className="col-span-2 text-xs text-muted-foreground space-y-1.5"><span>종목 검색</span><div className="relative"><Search className="absolute left-3 top-3 h-4 w-4"/><input className={cn(fieldClass,'pl-9 text-foreground')} aria-label="종목 검색" placeholder="티커 또는 종목명" value={search} onChange={e => setSearch(e.target.value)} maxLength={50}/></div></label>
         <label className="text-xs text-muted-foreground space-y-1.5"><span>전략</span><select aria-label="전략" className={cn(fieldClass,'text-foreground')} value={strategy} onChange={e => setStrategy(e.target.value)}><option value="all">전체 전략</option>{Object.entries(strategies[category]).map(([value,label]) => <option key={value} value={value}>{label}</option>)}</select></label>
@@ -115,7 +115,7 @@ export default function SignalsPage() {
     </div>}
     <p className="text-xs text-muted-foreground">등락률은 신호일 종가 대비 분석 시점 가격의 변화입니다. 매도 신호도 같은 기준이며, 거래 비용은 별도입니다. <Link href="/backtest" className="underline underline-offset-2 text-foreground">비용을 반영한 백테스트</Link></p>
     {isRefetchError && <p role="alert" className="rounded-md border border-amber-500/30 p-3 text-sm text-amber-600">새로고침에 실패해 이전 조회 결과를 표시합니다. 다시 새로고침해주세요.</p>}
-    <section className="rounded-xl border bg-card overflow-hidden" aria-label="시그널 목록" aria-busy={isLoading}>
+    <section className="space-panel overflow-hidden" aria-label="시그널 목록" aria-busy={isLoading}>
       {isLoading ? <p className="py-16 text-center text-muted-foreground" role="status">시그널을 불러오는 중입니다…</p> : error && !summary ? <div className="py-16 text-center space-y-3" role="alert"><p>시그널을 불러오지 못했습니다.</p><Button variant="outline" onClick={() => void refetch()}>다시 시도</Button></div> : signals.length === 0 ? <div className="py-16 px-4 text-center space-y-2"><p className="font-medium">현재 조건에 맞는 최신 신호가 없습니다.</p><p className="text-sm text-muted-foreground">기간이나 필터를 바꿔보세요. 지연된 분석 신호는 제외됩니다.</p>{hasFilters && <Button variant="outline" onClick={reset}>필터 초기화</Button>}</div> : <>
         <div className="hidden lg:block overflow-x-auto"><table className="w-full text-sm"><caption className="sr-only">필터 조건과 최신성 검증을 통과한 신호</caption><thead className="bg-muted/50 border-b"><tr>{['발생일 / 전략','종목 / 분석 기준','신호일 종가','분석 시점 가격','발생 후 등락','상세·네이버·관심'].map(label => <th key={label} className="px-4 py-3 text-left font-medium text-muted-foreground">{label}</th>)}</tr></thead><tbody className="divide-y">{signals.map(signal => <tr key={signal.id} className="hover:bg-muted/30">
           <td className="px-4 py-3 space-y-1"><div>{formatShortDate(signal.signal_date)}</div><SignalType signal={signal}/></td>

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowUpRight, BarChart3, CalendarDays, Check, Star } from 'lucide-react';
 import AppLayout from '@/components/AppLayout';
+import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { stockApi, WeeklyPick } from '@/lib/api';
 import { getNaverChartUrl } from '@/lib/naverStock';
@@ -15,7 +16,7 @@ const turnover = (value: number) => new Intl.NumberFormat('en-US', { style: 'cur
 
 function Pick({ item }: { item: WeeklyPick }) {
   return (
-    <article className="rounded-xl border bg-card p-4 sm:p-5 space-y-4" aria-label={`${item.rank}위 ${item.name}`}>
+    <article className="space-panel p-4 sm:p-5 space-y-4" aria-label={`${item.rank}위 ${item.name}`}>
       <div className="flex justify-between items-start gap-3">
         <div className="flex gap-3 min-w-0">
           <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted font-semibold tabular-nums">{item.rank}</span>
@@ -81,13 +82,13 @@ export default function RecommendationsPage() {
   const loading = weeks.isLoading || (!!week && result.isLoading);
   return (
     <AppLayout>
-      <div className="p-4 lg:p-6 max-w-7xl space-y-5">
+      <div className="space-y-6">
         <div className="space-y-2">
-          <h2 className="text-xl font-bold flex gap-2 items-center"><Star className="size-5" />주간 종목추천</h2>
+          <h1 className="space-page-title flex gap-2 items-center"><Star className="size-5" />주간 종목추천</h1>
           <p className="text-sm text-muted-foreground">30% 이상 하락 후 200일선 위에 안착했다가, 90일선 근처에서 횡보하는 미국 종목을 찾습니다. 같은 저점 대비 현재 20% 이상 상승해야 합니다.</p>
           <p className="text-sm text-muted-foreground">필수 패턴과 최근 5거래일 매수 신호를 모두 갖춘 종목을 최대 10개 선정합니다. 매주 마지막 거래일의 수집·검증 완료 후 발행하고 기록을 보관합니다.</p>
         </div>
-        <div className="rounded-xl border bg-card p-4 space-y-4">
+        <div className="space-panel p-4 space-y-4">
           <div className="flex flex-wrap gap-3 items-center">
             <label className="text-sm font-medium flex items-center gap-2"><CalendarDays className="size-4" />추천 주
               <select aria-label="추천 주" className="bg-background border rounded-md px-3 py-2 text-sm max-w-full" value={week} onChange={e => setSelectedWeek(e.target.value)} disabled={!weeks.data?.weeks.length}>
@@ -96,7 +97,7 @@ export default function RecommendationsPage() {
               </select>
             </label>
             {selectedWeek && <Button variant="ghost" size="sm" onClick={() => setSelectedWeek('')}>최신 추천</Button>}
-            <input aria-label="추천 종목 검색" placeholder="종목명 또는 티커 검색" className="bg-background border rounded-md px-3 py-2 text-sm w-full sm:w-60" value={searchInput} onChange={e => setSearchInput(e.target.value)} />
+            <Input aria-label="추천 종목 검색" placeholder="종목명 또는 티커 검색" className="w-full sm:w-60" value={searchInput} onChange={e => setSearchInput(e.target.value)} />
           </div>
           {report && <>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -112,7 +113,7 @@ export default function RecommendationsPage() {
           {weeks.data?.history_preparation && !report && <p className="text-sm text-muted-foreground">패턴 검증에 필요한 과거 일봉을 준비하고 있습니다. 수집과 재검증이 끝나면 표시됩니다.</p>}
           {weeks.data && weeks.data.weeks[0]?.week_end !== weeks.data.expected_week_end && <p className="text-sm text-amber-600 dark:text-amber-400">{weeks.data.expected_week_end} 기준 추천은 수집과 검증 완료 후 발행됩니다.</p>}
         </div>
-        <details className="rounded-xl border bg-card p-4 text-sm">
+        <details className="space-panel p-4 text-sm">
           <summary className="font-medium cursor-pointer">선정 기준과 순위는 어떻게 정하나요?</summary>
           <div className="pt-3 space-y-2 text-muted-foreground leading-relaxed">
             <p>최근 252거래일 안에서 고점 대비 30% 이상 하락하고 저점이 당시 200일선 아래였는지 확인합니다. 같은 하락 구간의 최저 종가보다 현재 종가가 20% 이상 높아야 합니다.</p>

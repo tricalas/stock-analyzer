@@ -1,5 +1,7 @@
 'use client';
 
+import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table';
+
 import { apiFetch, API_BASE_URL } from '@/lib/http';
 
 import { useState } from 'react';
@@ -135,9 +137,9 @@ export default function NoHistoryStocksPage() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-foreground">데이터 없는 종목</h1>
+          <h1 className="space-page-title">데이터 없는 종목</h1>
           <p className="text-sm text-muted-foreground mt-1">
             히스토리 데이터가 수집되지 않은 종목 목록입니다.
           </p>
@@ -232,83 +234,81 @@ export default function NoHistoryStocksPage() {
               {searchQuery ? '검색 결과가 없습니다.' : '데이터 없는 종목이 없습니다.'}
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead className="bg-muted/30">
-                  <tr>
-                    <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase">종목명</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase">심볼</th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-muted-foreground uppercase">마켓</th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-muted-foreground uppercase">시그널</th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-muted-foreground uppercase">태그</th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-muted-foreground uppercase">삭제</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {filteredStocks.map((stock) => (
-                    <tr key={stock.id} className="hover:bg-muted/30 transition-colors">
-                      <td className="px-4 py-3">
-                        <span className="font-medium text-foreground">{stock.name}</span>
-                      </td>
-                      <td className="px-4 py-3 text-sm text-muted-foreground font-mono">
-                        {stock.symbol}
-                      </td>
-                      <td className="px-4 py-3 text-center">
-                        <Badge variant="secondary">{stock.market}</Badge>
-                      </td>
-                      <td className="px-4 py-3 text-center">
-                        {stock.signal_count > 0 ? (
-                          <Badge variant="outline" className="bg-orange-500/10 text-orange-600 dark:text-orange-400 border-orange-500/30">
-                            {stock.signal_count}
-                          </Badge>
-                        ) : (
-                          <span className="text-muted-foreground">-</span>
-                        )}
-                      </td>
-                      <td className="px-4 py-3 text-center">
-                        {stock.tag_count > 0 ? (
-                          <Badge variant="outline" className="bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/30">
-                            {stock.tag_count}
-                          </Badge>
-                        ) : (
-                          <span className="text-muted-foreground">-</span>
-                        )}
-                      </td>
-                      <td className="px-4 py-3 text-center">
-                        <AlertDialog>
-                          <AlertDialogTrigger asChild>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+            <Table>
+              <TableHeader className="bg-muted/30">
+                <TableRow>
+                  <TableHead className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground">종목명</TableHead>
+                  <TableHead className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground">심볼</TableHead>
+                  <TableHead className="px-4 py-3 text-center text-xs font-semibold text-muted-foreground">마켓</TableHead>
+                  <TableHead className="px-4 py-3 text-center text-xs font-semibold text-muted-foreground">시그널</TableHead>
+                  <TableHead className="px-4 py-3 text-center text-xs font-semibold text-muted-foreground">태그</TableHead>
+                  <TableHead className="px-4 py-3 text-center text-xs font-semibold text-muted-foreground">삭제</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody className="divide-y divide-border">
+                {filteredStocks.map((stock) => (
+                  <TableRow key={stock.id} className="hover:bg-muted/30 transition-colors">
+                    <TableCell className="px-4 py-3">
+                      <span className="font-medium text-foreground">{stock.name}</span>
+                    </TableCell>
+                    <TableCell className="px-4 py-3 text-sm text-muted-foreground font-mono">
+                      {stock.symbol}
+                    </TableCell>
+                    <TableCell className="px-4 py-3 text-center">
+                      <Badge variant="secondary">{stock.market}</Badge>
+                    </TableCell>
+                    <TableCell className="px-4 py-3 text-center">
+                      {stock.signal_count > 0 ? (
+                        <Badge variant="outline" className="bg-orange-500/10 text-orange-600 dark:text-orange-400 border-orange-500/30">
+                          {stock.signal_count}
+                        </Badge>
+                      ) : (
+                        <span className="text-muted-foreground">-</span>
+                      )}
+                    </TableCell>
+                    <TableCell className="px-4 py-3 text-center">
+                      {stock.tag_count > 0 ? (
+                        <Badge variant="outline" className="bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/30">
+                          {stock.tag_count}
+                        </Badge>
+                      ) : (
+                        <span className="text-muted-foreground">-</span>
+                      )}
+                    </TableCell>
+                    <TableCell className="px-4 py-3 text-center">
+                      <AlertDialog>
+                        <AlertDialogTrigger asChild>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </Button>
+                        </AlertDialogTrigger>
+                        <AlertDialogContent>
+                          <AlertDialogHeader>
+                            <AlertDialogTitle>종목 삭제</AlertDialogTitle>
+                            <AlertDialogDescription>
+                              <span className="font-semibold text-foreground">{stock.name} ({stock.symbol})</span>을(를) 삭제하시겠습니까?
+                            </AlertDialogDescription>
+                          </AlertDialogHeader>
+                          <AlertDialogFooter>
+                            <AlertDialogCancel>취소</AlertDialogCancel>
+                            <AlertDialogAction
+                              onClick={() => handleDeleteStock(stock.id, stock.name)}
+                              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
                             >
-                              <Trash2 className="w-4 h-4" />
-                            </Button>
-                          </AlertDialogTrigger>
-                          <AlertDialogContent>
-                            <AlertDialogHeader>
-                              <AlertDialogTitle>종목 삭제</AlertDialogTitle>
-                              <AlertDialogDescription>
-                                <span className="font-semibold text-foreground">{stock.name} ({stock.symbol})</span>을(를) 삭제하시겠습니까?
-                              </AlertDialogDescription>
-                            </AlertDialogHeader>
-                            <AlertDialogFooter>
-                              <AlertDialogCancel>취소</AlertDialogCancel>
-                              <AlertDialogAction
-                                onClick={() => handleDeleteStock(stock.id, stock.name)}
-                                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                              >
-                                삭제
-                              </AlertDialogAction>
-                            </AlertDialogFooter>
-                          </AlertDialogContent>
-                        </AlertDialog>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                              삭제
+                            </AlertDialogAction>
+                          </AlertDialogFooter>
+                        </AlertDialogContent>
+                      </AlertDialog>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
           )}
         </CardContent>
       </Card>

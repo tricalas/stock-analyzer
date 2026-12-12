@@ -42,7 +42,7 @@ const getTagColorClass = (color?: string, isActive?: boolean) => {
   if (!isActive) {
     return 'bg-card text-foreground border-border hover:bg-muted/50';
   }
-  return 'bg-purple-600 text-white border-purple-600 hover:bg-purple-700';
+  return 'bg-primary text-primary-foreground border-primary hover:bg-primary/90';
 };
 
 const getTagIcon = (iconName?: string) => {

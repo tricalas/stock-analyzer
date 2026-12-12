@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { chartTooltipStyle } from '@/components/space-dashboard/chart-theme';
 import AppLayout from '@/components/AppLayout';
 import { apiFetch, API_BASE_URL } from '@/lib/http';
 import { Stock, stockApi } from '@/lib/api';
@@ -47,9 +48,9 @@ export default function BacktestPage() {
       const body=await r.json();if(!r.ok)throw new Error(typeof body.detail==='string'?body.detail:'입력값을 확인해주세요.');setResult(body);
     } catch(err){setError(err instanceof Error?err.message:'계산 실패');}finally{setBusy(false);}
   }
-  return <AppLayout><div className="max-w-5xl mx-auto p-4 md:p-6 space-y-6">
-    <header><h1 className="text-2xl font-semibold">시그널 백테스트</h1><p className="text-sm text-muted-foreground mt-2">수정주가로 과거 신호를 순서대로 계산하고, 다음 거래일 시가에 수수료·슬리피지를 적용합니다.</p></header>
-    <form onSubmit={run} className="rounded-xl border p-4 space-y-4">
+  return <AppLayout><div className="space-y-6">
+    <header><h1 className="space-page-title">시그널 백테스트</h1><p className="text-sm text-muted-foreground mt-2">수정주가로 과거 신호를 순서대로 계산하고, 다음 거래일 시가에 수수료·슬리피지를 적용합니다.</p></header>
+    <form onSubmit={run} className="space-panel p-4 space-y-4">
       <label className="block text-sm font-medium">미국 종목 검색<Input value={search} onChange={e=>setSearch(e.target.value)} placeholder="AAPL, 애플 등 2자 이상"/></label>
       {choices.data && search.length>=2 && <div className="flex flex-wrap gap-2">{choices.data.stocks.map(stock=><Button type="button" variant="outline" key={stock.id} onClick={()=>{setSelected(stock);setSearch('');setResult(null);}}>{stock.symbol} · {stock.name}</Button>)}</div>}
       {selected && <div className="rounded-lg bg-muted/30 p-3"><strong>{selected.symbol} · {selected.name}</strong><FreshnessDetails value={selected.freshness}/><p className="text-xs text-muted-foreground mt-2">아래 검증은 차트 원본과 분리된 KIS 수정주가를 요청합니다.</p></div>}
@@ -74,10 +75,10 @@ export default function BacktestPage() {
         ['최대 낙폭',pct(result.max_drawdown_pct)],['매수 후 보유',pct(result.benchmark_return_pct)],
         ['완료 거래',`${result.trade_count}회`],['승률 (비용 차감)',pct(result.win_rate_pct)],
         ['수수료 합계',`$${result.fees_paid.toFixed(2)}`],['슬리피지 추정',`$${result.slippage_cost.toFixed(2)}`],
-      ].map(([label,value])=><div key={label} className="rounded-xl border p-4"><p className="text-xs text-muted-foreground">{label}</p><strong className="block mt-2 text-lg">{value}</strong></div>)}</div>
-      <div className="rounded-xl border p-4 h-72"><h3 className="text-sm font-medium mb-3">비용 차감 자산 추이 (USD)</h3><ResponsiveContainer width="100%" height="85%"><LineChart data={result.equity}><CartesianGrid strokeDasharray="3 3"/><XAxis dataKey="date" tickFormatter={v=>String(v).slice(5)} minTickGap={40}/><YAxis domain={['auto','auto']} tickFormatter={v=>Number(v).toFixed(0)}/><Tooltip/><Line dataKey="equity" name="자산" stroke="#14b8a6" dot={false} isAnimationActive={false}/></LineChart></ResponsiveContainer></div>
-      <details className="rounded-xl border p-4" open><summary className="cursor-pointer text-sm font-medium">계산 가정·데이터 범위</summary><ul className="list-disc pl-5 mt-3 space-y-1 text-xs text-muted-foreground">{result.assumptions.map(a=><li key={a}>{a}</li>)}</ul></details>
-      <div className="rounded-xl border overflow-x-auto"><table className="w-full text-xs whitespace-nowrap"><caption className="text-left p-4 font-semibold">거래 기록 · 원본 저장 시그널을 재사용하지 않고 당시 데이터로 재계산</caption><thead><tr className="border-b bg-muted/20">{['신호일','진입일','청산일','진입가','청산가','비용 차감 수익률','청산 사유'].map(h=><th className="p-3 text-left" key={h}>{h}</th>)}</tr></thead><tbody>{result.trades.map((t,i)=><tr className="border-b" key={i}><td className="p-3">{t.signal_date}</td><td className="p-3">{t.entry_date}</td><td className="p-3">{t.exit_date}</td><td className="p-3">{price(t.entry_price)}</td><td className="p-3">{price(t.exit_price)}</td><td className="p-3">{pct(t.return_pct)}</td><td className="p-3">{t.exit_reason==='period_end'?'평가 종료':'보유 기간 종료'}</td></tr>)}{!result.trades.length && <tr><td colSpan={7} className="p-5 text-muted-foreground">조건에 맞는 진입 신호가 없어 현금을 유지했습니다.</td></tr>}</tbody></table></div>
+      ].map(([label,value])=><div key={label} className="space-panel p-4"><p className="text-xs text-muted-foreground">{label}</p><strong className="block mt-2 text-lg">{value}</strong></div>)}</div>
+      <div className="space-panel p-4 h-72"><h3 className="text-sm font-medium mb-3">비용 차감 자산 추이 (USD)</h3><ResponsiveContainer width="100%" height="85%"><LineChart data={result.equity}><CartesianGrid stroke="var(--border)" strokeDasharray="3 3"/><XAxis dataKey="date" tickFormatter={v=>String(v).slice(5)} minTickGap={40}/><YAxis domain={['auto','auto']} tickFormatter={v=>Number(v).toFixed(0)}/><Tooltip contentStyle={chartTooltipStyle} /><Line dataKey="equity" name="자산" stroke="var(--chart-2)" dot={false} isAnimationActive={false}/></LineChart></ResponsiveContainer></div>
+      <details className="space-panel p-4" open><summary className="cursor-pointer text-sm font-medium">계산 가정·데이터 범위</summary><ul className="list-disc pl-5 mt-3 space-y-1 text-xs text-muted-foreground">{result.assumptions.map(a=><li key={a}>{a}</li>)}</ul></details>
+      <div className="space-panel overflow-x-auto"><table className="w-full text-xs whitespace-nowrap"><caption className="text-left p-4 font-semibold">거래 기록 · 원본 저장 시그널을 재사용하지 않고 당시 데이터로 재계산</caption><thead><tr className="border-b bg-muted/20">{['신호일','진입일','청산일','진입가','청산가','비용 차감 수익률','청산 사유'].map(h=><th className="p-3 text-left" key={h}>{h}</th>)}</tr></thead><tbody>{result.trades.map((t,i)=><tr className="border-b" key={i}><td className="p-3">{t.signal_date}</td><td className="p-3">{t.entry_date}</td><td className="p-3">{t.exit_date}</td><td className="p-3">{price(t.entry_price)}</td><td className="p-3">{price(t.exit_price)}</td><td className="p-3">{pct(t.return_pct)}</td><td className="p-3">{t.exit_reason==='period_end'?'평가 종료':'보유 기간 종료'}</td></tr>)}{!result.trades.length && <tr><td colSpan={7} className="p-5 text-muted-foreground">조건에 맞는 진입 신호가 없어 현금을 유지했습니다.</td></tr>}</tbody></table></div>
     </section>}
   </div></AppLayout>;
 }
