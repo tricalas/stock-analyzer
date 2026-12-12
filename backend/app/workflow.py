@@ -184,6 +184,8 @@ def _collect(db, run, item, stock):
     # Newly listed stocks must not request the same unavailable pre-listing bars every day.
     if run.days >= 365 and (stock.history_records_count or 0) < 225 and (stock.history_lookback_days or 0) < 365:
         should, mode, last_date = True, 'full', None
+    if run.days >= 730 and (stock.history_records_count or 0) < 451 and (stock.history_lookback_days or 0) < 730:
+        should, mode, last_date = True, 'full', None
     if run.refresh_days and stock.history_precision_version >= 1:
         should, mode, last_date = True, 'incremental', run.session_date-timedelta(days=run.refresh_days+1)
     if should:

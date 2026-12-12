@@ -31,7 +31,7 @@ def enqueue(run):
 
 class RunRequest(BaseModel):
     scope: Literal['all', 'tagged', 'retry'] = 'all'
-    days: int = Field(default=180, ge=180, le=500)
+    days: int = Field(default=180, ge=180, le=1000)
     stock_ids: list[int] | None = Field(default=None, max_length=500)
     refresh_days: int = Field(default=0, ge=0, le=30)
 

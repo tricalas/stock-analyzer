@@ -149,7 +149,8 @@ export interface WeeklyReport {
   previous_week_end: string | null;
   target_count: number;
   evaluated_count: number;
-  proximity_count: number;
+  sideways_count: number;
+  pattern_count: number;
   invalid_count: number;
   candidate_count: number;
   selected_count: number;
@@ -176,6 +177,14 @@ export interface WeeklyPick {
   daily_volatility: number;
   weekly_status: 'new' | 'continuing' | 'uncompared';
   is_archived: boolean;
+  pattern: {
+    peak_date: string; peak_price: number; low_date: string; low_price: number;
+    decline_percent: number; rebound_percent: number; low_ma200: number;
+    recovery_start: string; recovery_end: string; above_ma200_sessions: number;
+    pullback_peak_date: string; pullback_peak_price: number; pullback_percent: number;
+    consolidation_start: string; consolidation_end: string;
+    near_sessions: number; range_percent: number; drift_percent: number;
+  };
 }
 
 export interface WeeklyRecommendationResponse {
@@ -390,7 +399,7 @@ export const stockApi = {
   getMaSnapshot: async (period: 90 | 200, params: { session_date: string; mode: Ma90Mode; search: string; skip: number; limit: number }) =>
     (await api.get<Ma90SnapshotResponse>(`/api/ma${period}/snapshots`, { params })).data,
 
-  getRecommendationWeeks: async () => (await api.get<{ weeks: WeeklyReport[]; expected_week_end: string }>('/api/recommendations/weeks')).data,
+  getRecommendationWeeks: async () => (await api.get<{ weeks: WeeklyReport[]; expected_week_end: string; history_preparation: { status: string; stage: string } | null }>('/api/recommendations/weeks')).data,
   getRecommendations: async (params: { week_end?: string; search?: string }) =>
     (await api.get<WeeklyRecommendationResponse>('/api/recommendations', { params })).data,
 

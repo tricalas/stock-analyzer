@@ -6,21 +6,24 @@ from sqlalchemy import and_, or_
 from sqlalchemy.orm import Session
 from app.auth import get_current_user, get_admin_user
 from app.database import get_db
-from app.models import WeeklyRecommendation, WeeklyRecommendationItem, Stock, StockTag, StockTagAssignment, User
-from app.weekly_recommendations import ensure_weekly_report, completed_week_session
+from app.models import WeeklyPatternReport as WeeklyRecommendation, WeeklyPatternItem as WeeklyRecommendationItem, Stock, StockTag, StockTagAssignment, User, PipelineRun
+from app.weekly_recommendations import ensure_weekly_report, completed_week_session, history_key, schedule_pattern_history
 from app.ma90_snapshots import SnapshotBusy
 
 router = APIRouter(prefix='/api/recommendations',dependencies=[Depends(get_current_user)])
 
 
 def metadata(report):
-    return {c.name:getattr(report,c.name) for c in report.__table__.columns}
+    return {**{c.name:getattr(report,c.name) for c in report.__table__.columns if c.name!='parameters_json'},
+            'parameters':json.loads(report.parameters_json)}
 
 
 @router.get('/weeks')
 def weeks(db:Session=Depends(get_db)):
+    run=db.query(PipelineRun).filter_by(daily_key=history_key(completed_week_session())).first()
     return {'weeks':[metadata(r) for r in db.query(WeeklyRecommendation).order_by(WeeklyRecommendation.week_end.desc()).limit(104)],
-            'expected_week_end':completed_week_session()}
+            'expected_week_end':completed_week_session(),
+            'history_preparation':{'status':run.status,'stage':run.stage} if run else None}
 
 
 @router.get('')
@@ -43,8 +46,8 @@ def recommendations(week_end:date|None=None,search:str=Query('',max_length=100),
         query = query.filter(or_(Item.symbol.ilike('%'+term+'%',escape='\\'),Item.name.ilike('%'+term+'%',escape='\\')))
     items = []
     for row,stock in query.order_by(Item.rank).all():
-        data = {c.name:getattr(row,c.name) for c in row.__table__.columns if c.name not in ('id','signals_json')}
-        data.update(signals=json.loads(row.signals_json),market='US',
+        data = {c.name:getattr(row,c.name) for c in row.__table__.columns if c.name not in ('id','signals_json','pattern_json')}
+        data.update(signals=json.loads(row.signals_json),pattern=json.loads(row.pattern_json),market='US',
                     is_archived=stock is None or not stock.is_active or stock.collection_paused)
         items.append(data)
     return {'report':metadata(report),'items':items,'hidden_count':hidden,'total':len(items)}
@@ -53,6 +56,7 @@ def recommendations(week_end:date|None=None,search:str=Query('',max_length=100),
 @router.post('/generate',dependencies=[Depends(get_admin_user)])
 def generate(db:Session=Depends(get_db)):
     try:
+        schedule_pattern_history(db)
         generated = ensure_weekly_report(db)
         db.commit()
     except SnapshotBusy:
