@@ -35,7 +35,7 @@ export default function LoginPage() {
       await login(nickname.trim(), pin);
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : '';
-      setError(message === 'Invalid nickname or PIN' ? '닉네임 또는 PIN을 확인해 주세요.' : message || '로그인하지 못했어요. 다시 시도해 주세요.');
+      setError(message === 'Invalid nickname or PIN' ? '아이디 또는 비번을 확인해 주세요.' : message || '로그인하지 못했어요. 다시 시도해 주세요.');
     } finally {
       setSubmitting(false);
     }
@@ -45,21 +45,20 @@ export default function LoginPage() {
     <AppLayout publicView>
       <section className="grid flex-1 place-items-center px-5 py-10 sm:px-8">
         <div className="w-full max-w-sm">
-          <h1 className="mb-8 text-3xl font-semibold tracking-tight">로그인</h1>
           {loading || isAuthenticated ? (
             <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
               <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />로그인 상태 확인 중
             </p>
           ) : (
-            <form onSubmit={handleSubmit} className="grid gap-5" aria-busy={submitting}>
+            <form aria-label="로그인" onSubmit={handleSubmit} className="grid gap-5" aria-busy={submitting}>
               <div className="grid gap-2">
-                <Label htmlFor="nickname">닉네임</Label>
+                <Label htmlFor="nickname">아이디</Label>
                 <Input id="nickname" name="nickname" autoComplete="username" autoCapitalize="none"
                   minLength={2} maxLength={50} required value={nickname} disabled={submitting}
                   onChange={event => { setNickname(event.target.value); setError(''); }} className="h-11" />
               </div>
               <div className="grid gap-2">
-                <Label htmlFor="pin">PIN 코드 (6자리)</Label>
+                <Label htmlFor="pin">비번 (숫자 6자리)</Label>
                 <Input id="pin" name="pin" type="password" inputMode="numeric" autoComplete="current-password"
                   pattern="[0-9]{6}" maxLength={6} required value={pin} disabled={submitting}
                   onChange={event => { setPin(event.target.value.replace(/\D/g, '').slice(0, 6)); setError(''); }}
