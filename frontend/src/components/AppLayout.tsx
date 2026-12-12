@@ -1,27 +1,17 @@
-'use client';
+import { AppSidebar } from "./space-dashboard/app-sidebar"
+import { SiteHeader } from "./space-dashboard/site-header"
+import { SidebarInset, SidebarProvider } from "./ui/sidebar"
+import DataStatusBanner from "./DataStatusBanner"
 
-import { ReactNode } from 'react';
-import Sidebar from './Sidebar';
-import DataStatusBanner from './DataStatusBanner';
-
-interface AppLayoutProps {
-  children: ReactNode;
-  favoriteCount?: number;
-  dislikeCount?: number;
-}
-
-export default function AppLayout({ children, favoriteCount, dislikeCount }: AppLayoutProps) {
+export default function AppLayout({ children, title }: { children: React.ReactNode; title?: string }) {
   return (
-    <div className="min-h-screen bg-background">
-      <Sidebar favoriteCount={favoriteCount} dislikeCount={dislikeCount} />
-
-      {/* Main Content */}
-      <div className="lg:pl-56 pt-14 lg:pt-0 pb-20 lg:pb-0">
-        <main className="min-h-screen">
-          <DataStatusBanner />
-          {children}
-        </main>
-      </div>
-    </div>
-  );
+    <SidebarProvider style={{ "--sidebar-width": "18rem", "--sidebar-width-icon": "3.5rem" } as React.CSSProperties}>
+      <AppSidebar />
+      <SidebarInset className="min-w-0">
+        <SiteHeader title={title} />
+        <DataStatusBanner />
+        {children}
+      </SidebarInset>
+    </SidebarProvider>
+  )
 }
