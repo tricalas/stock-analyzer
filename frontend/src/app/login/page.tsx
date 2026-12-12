@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { toast } from 'sonner';
 import { Toaster } from '@/components/ui/sonner';
 import { TrendingUp, Sparkles, Lock, User, ArrowRight, Shield } from 'lucide-react';
@@ -23,7 +24,7 @@ export default function LoginPage() {
   // Redirect if already authenticated
   useEffect(() => {
     if (!loading && isAuthenticated) {
-      router.push('/');
+      router.replace('/stocks');
     }
   }, [isAuthenticated, loading, router]);
 
@@ -99,11 +100,11 @@ export default function LoginPage() {
             </div>
 
             <h1 className="text-4xl lg:text-5xl font-bold bg-gradient-to-r from-blue-400 via-purple-400 to-pink-400 bg-clip-text text-transparent mb-2 lg:mb-3">
-              신신투자
+              Tricalas Space
             </h1>
             <p className="text-blue-300/80 text-xs lg:text-sm font-medium flex items-center justify-center gap-2">
               <Shield className="w-3.5 h-3.5 lg:w-4 lg:h-4" />
-              안전한 PIN 로그인
+              주식 분석 · PIN 로그인
             </p>
           </div>
 
@@ -210,6 +211,8 @@ export default function LoginPage() {
               </CardContent>
             </Card>
           </div>
+
+          <p className="mt-6 text-center"><Link href="/" className="text-sm text-blue-200 underline underline-offset-4">공간 홈으로</Link></p>
 
           {/* Info */}
           <div className="mt-4 lg:mt-6 text-center animate-fade-in-up delay-200">

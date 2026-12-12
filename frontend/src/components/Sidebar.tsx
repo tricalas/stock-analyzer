@@ -55,7 +55,7 @@ export default function Sidebar({ favoriteCount = 0, dislikeCount = 0 }: Sidebar
   };
 
   const baseNavigation: NavItem[] = [
-    { name: '종목', href: '/', icon: Globe },
+    { name: '종목', href: '/stocks', icon: Globe },
     { name: '주간 추천', href: '/recommendations', icon: Star },
     { name: '90일', href: '/ma90', icon: Target },
     { name: '200/90일', href: '/ma200', icon: Target },
@@ -84,7 +84,7 @@ export default function Sidebar({ favoriteCount = 0, dislikeCount = 0 }: Sidebar
 
   // 모바일 하단 네비게이션 (5개)
   const mobileBottomNav: NavItem[] = [
-    { name: '종목', href: '/', icon: Globe },
+    { name: '종목', href: '/stocks', icon: Globe },
     { name: '주간 추천', href: '/recommendations', icon: Star },
     { name: '90일', href: '/ma90', icon: Target },
     { name: '200/90일', href: '/ma200', icon: Target },
@@ -98,8 +98,7 @@ export default function Sidebar({ favoriteCount = 0, dislikeCount = 0 }: Sidebar
   ].slice(0, 4);
 
   const isActive = (href: string) => {
-    if (href === '/') return pathname === '/';
-    return pathname?.startsWith(href);
+    return pathname === href || pathname?.startsWith(href + '/');
   };
 
   const NavLink = ({ item, onClick }: { item: NavItem; onClick?: () => void }) => {
@@ -138,7 +137,7 @@ export default function Sidebar({ favoriteCount = 0, dislikeCount = 0 }: Sidebar
         <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary">
           <TrendingUp className="h-4 w-4 text-primary-foreground" />
         </div>
-        <span className="text-lg font-bold">신신투자</span>
+        <Link href="/" className="text-lg font-bold">Tricalas Space</Link>
       </div>
 
       {/* Navigation */}
@@ -235,7 +234,7 @@ export default function Sidebar({ favoriteCount = 0, dislikeCount = 0 }: Sidebar
           <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary">
             <TrendingUp className="h-3.5 w-3.5 text-primary-foreground" />
           </div>
-          <span className="font-bold">신신투자</span>
+          <Link href="/" className="font-bold">Tricalas Space</Link>
         </div>
 
         <div className="ml-auto flex items-center gap-2">

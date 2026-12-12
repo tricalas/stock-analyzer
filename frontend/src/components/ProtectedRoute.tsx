@@ -11,7 +11,7 @@ export default function ProtectedRoute({ children }: { children: React.ReactNode
 
   useEffect(() => {
     if (!loading && !isAuthenticated && pathname !== '/login') {
-      router.push('/login');
+      router.replace('/login');
     }
   }, [isAuthenticated, loading, router, pathname]);
 

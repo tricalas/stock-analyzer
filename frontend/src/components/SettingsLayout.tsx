@@ -33,7 +33,7 @@ export default function SettingsLayout({ children }: SettingsLayoutProps) {
   useEffect(() => {
     if (!loading && user && !user.is_admin) {
       toast.error('관리자만 접근할 수 있습니다.');
-      router.push('/');
+      router.replace('/stocks');
     }
   }, [user, loading, router]);
 

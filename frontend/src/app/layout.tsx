@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import Providers from "./providers";
-import ProtectedRoute from "@/components/ProtectedRoute";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -15,8 +14,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "신신투자",
-  description: "Stock market analysis tool for Korean and US markets",
+  title: "Tricalas Space",
+  description: "관심이 닿는 곳을 모아두는 개인 공간.",
 };
 
 export default function RootLayout({
@@ -29,11 +28,7 @@ export default function RootLayout({
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
-        <Providers>
-          <ProtectedRoute>
-            {children}
-          </ProtectedRoute>
-        </Providers>
+        <Providers>{children}</Providers>
       </body>
     </html>
   );

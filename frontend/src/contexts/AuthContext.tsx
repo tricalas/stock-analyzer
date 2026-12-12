@@ -95,7 +95,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(data.user);
       setToken(data.access_token);
       localStorage.setItem('auth_token', data.access_token);
-      router.push('/');
     } catch (error: any) {
       throw error;
     }
@@ -122,7 +121,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(data.user);
       setToken(data.access_token);
       localStorage.setItem('auth_token', data.access_token);
-      router.push('/');
+      router.replace('/stocks');
     } catch (error: any) {
       throw error;
     }
