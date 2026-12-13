@@ -101,13 +101,8 @@ export function SpaceSidebar({ adminLinks = [], tagLinks = [] }: { adminLinks?: 
 
           <Sidebar collapsible="none" role="navigation" aria-label={panel === "account" ? "계정 메뉴" : `${title} 메뉴`}
             className="min-w-0 flex-1 group-data-[collapsible=icon]:hidden">
-            <SidebarHeader className="gap-1 border-b border-sidebar-border px-4 py-4">
-              <span className="text-xs text-muted-foreground">Tricalas Space</span>
-              <span className="text-lg font-semibold">{title}</span>
-            </SidebarHeader>
             <SidebarContent>
               {panel === "home" && <SidebarGroup>
-                <SidebarGroupLabel>내 관심사</SidebarGroupLabel>
                 <SidebarMenu>
                   {interests.map(({ href, title, icon: Icon }) => (
                     <SidebarMenuItem key={href}>

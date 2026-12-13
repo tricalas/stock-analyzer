@@ -9,8 +9,7 @@ export default function Home() {
     <AppLayout publicView>
       <div className="mx-auto w-full max-w-6xl px-4 sm:px-10">
         <SpaceBanner />
-        <section id="collection" aria-labelledby="interests-title" className="py-8 sm:py-10">
-          <h2 id="interests-title" className="mb-5 text-2xl font-semibold tracking-tight">내 관심사</h2>
+        <section id="collection" aria-label="관심사" className="py-8 sm:py-10">
           <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {interests.map(({ title, href, description, icon: Icon }) => (
               <li key={href}>
@@ -22,7 +21,7 @@ export default function Home() {
                     </span>
                     <ArrowUpRight className="size-5 text-muted-foreground group-hover:text-foreground" aria-hidden="true" />
                   </div>
-                  <h3 className="text-xl font-semibold">{title}</h3>
+                  <h2 className="text-xl font-semibold">{title}</h2>
                   <p className="mt-2 leading-relaxed text-muted-foreground">{description}</p>
                 </Link>
               </li>
