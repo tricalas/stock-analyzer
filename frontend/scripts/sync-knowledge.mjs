@@ -67,13 +67,14 @@ async function sync() {
   const [root, checkpoint] = process.argv.slice(2)
   if (!root || !checkpoint) throw new Error("Expected vault and checkpoint paths")
   const graph = await buildGraph(root)
-  const digest = hash(JSON.stringify(graph))
+  const pathname = "knowledge/account-graph.json"
+  const digest = hash(pathname + JSON.stringify(graph))
   const previous = await readFile(checkpoint, "utf8").catch(error => {
     if (error.code === "ENOENT") return ""
     throw error
   })
   if (digest === previous) return
-  await put("knowledge/graph.json", JSON.stringify({ ...graph, updatedAt: new Date().toISOString() }), {
+  await put(pathname, JSON.stringify({ ...graph, updatedAt: new Date().toISOString() }), {
     access: "private", addRandomSuffix: false, allowOverwrite: true, contentType: "application/json", cacheControlMaxAge: 60,
   })
   const temp = checkpoint + "." + process.pid

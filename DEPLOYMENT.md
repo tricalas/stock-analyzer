@@ -122,11 +122,12 @@ For a ticker reassigned to another issuer, use the successor's identity and effe
 
 ## Private knowledge graph
 
-The site serves the password form at `/knowledge`. Its POST endpoint checks
-`KNOWLEDGE_PASSWORD_SHA256` (the hexadecimal SHA-256 of a randomly generated
-high-entropy passphrase) before reading `knowledge/graph.json` from the private
-Vercel Blob store. Connect the store to the production project to provide
-`BLOB_READ_WRITE_TOKEN`. Keep both the upload token and passphrase outside the vault.
+The graph uses the investment site's login at `/login?next=%2Fknowledge`. The
+graph endpoint validates the bearer session against the investment API's
+`/api/auth/me` and checks the returned account against the server-only
+`KNOWLEDGE_OWNER_NICKNAME` before reading `knowledge/account-graph.json`.
+Connect the private Vercel Blob store to production to supply `BLOB_READ_WRITE_TOKEN`.
+Keep the upload token outside the vault.
 
 On the Mac, run `node frontend/scripts/sync-knowledge.mjs <vault> <checkpoint>`
 with the dedicated store token in the environment. The personal LaunchAgent runs

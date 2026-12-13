@@ -1,4 +1,5 @@
 import type { Metadata } from "next"
+import AppLayout from "@/components/AppLayout"
 import KnowledgeView from "./knowledge-view"
 
 export const metadata: Metadata = {
@@ -7,5 +8,11 @@ export const metadata: Metadata = {
 }
 
 export default function KnowledgePage() {
-  return <KnowledgeView />
+  return (
+    <AppLayout publicView>
+      <div className="space-page @container">
+        <KnowledgeView />
+      </div>
+    </AppLayout>
+  )
 }

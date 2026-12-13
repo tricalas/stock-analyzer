@@ -1,26 +1,29 @@
-import { createHash, timingSafeEqual } from "node:crypto"
 import { get } from "@vercel/blob"
+import { API_BASE_URL } from "@/lib/http"
 
-const headers = { "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex, nofollow" }
+const headers = { "Cache-Control": "private, no-store", "Vary": "Authorization", "X-Robots-Tag": "noindex, nofollow" }
 
-export async function POST(request: Request) {
-  const configured = process.env.KNOWLEDGE_PASSWORD_SHA256
-  if (!configured || !/^[a-f\d]{64}$/.test(configured)) {
-    return new Response(null, { status: 503, headers })
-  }
+export async function GET(request: Request) {
+  const authorization = request.headers.get("Authorization")
+  if (!authorization || !/^Bearer \S+$/i.test(authorization)) return new Response(null, { status: 401, headers })
+  const owner = process.env.KNOWLEDGE_OWNER_NICKNAME?.trim()
+  if (!owner) return new Response(null, { status: 503, headers })
 
-  // The password travels in the request body and is never placed in a URL or cookie.
-  if (request.headers.get("content-type") !== "application/json") {
-    return new Response(null, { status: 415, headers })
-  }
-  const input = await request.json().catch(() => null)
-  const password = input?.password
-  if (typeof password !== "string" || password.length > 256 ||
-      !timingSafeEqual(createHash("sha256").update(password).digest(), Buffer.from(configured, "hex"))) {
-    return new Response(null, { status: 401, headers })
-  }
   try {
-    const graph = await get("knowledge/graph.json", { access: "private", useCache: false })
+    const upstream = process.env.LOCAL_API_PROXY_URL || API_BASE_URL
+    const session = await fetch(new URL("/api/auth/me", upstream), {
+      headers: { Authorization: authorization }, redirect: "error", cache: "no-store", signal: AbortSignal.timeout(10000),
+    })
+    if (!session.ok) {
+      const status = session.status === 401 || session.status === 403 ? session.status : 503
+      return new Response(null, { status, headers })
+    }
+    const user = await session.json()
+    if (!Number.isSafeInteger(user.id) || user.id <= 0 || user.nickname !== owner) {
+      return new Response(null, { status: 403, headers })
+    }
+
+    const graph = await get("knowledge/account-graph.json", { access: "private", useCache: false })
     if (!graph || graph.statusCode !== 200) return new Response(null, { status: 503, headers })
     return new Response(graph.stream, { headers: { ...headers, "Content-Type": "application/json; charset=utf-8" } })
   } catch {

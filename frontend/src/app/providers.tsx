@@ -22,14 +22,14 @@ export default function Providers({ children }: { children: React.ReactNode }) {
       })
   );
 
-  const hasOwnAccess = pathname === '/' || pathname === '/knowledge';
+  const isHome = pathname === '/';
 
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <ThemeProvider attribute="class" defaultTheme="light" enableSystem>
           <TagProvider>
-            {hasOwnAccess ? children : <ProtectedRoute>{children}</ProtectedRoute>}
+            {isHome ? children : <ProtectedRoute>{children}</ProtectedRoute>}
           </TagProvider>
         </ThemeProvider>
       </AuthProvider>

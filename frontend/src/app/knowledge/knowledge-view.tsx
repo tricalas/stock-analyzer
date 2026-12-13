@@ -1,8 +1,12 @@
 "use client"
 
-import { useMemo, useRef, useState, type FormEvent } from "react"
-import Link from "next/link"
-import { ArrowLeft, ArrowRight, CircleDot, Crosshair, LockKeyhole, Minus, Network, Plus, Search, X } from "lucide-react"
+import { useMemo, useRef, useState } from "react"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { useQuery } from "@tanstack/react-query"
+import { useAuth } from "@/contexts/AuthContext"
+import { apiFetch } from "@/lib/http"
+import { CircleDot, Crosshair, Minus, Plus, Search, X } from "lucide-react"
 import { forceCenter, forceCollide, forceLink, forceManyBody, forceSimulation, forceX, forceY, type SimulationNodeDatum } from "d3-force"
 import styles from "./knowledge.module.css"
 
@@ -11,8 +15,8 @@ type Edge = { source: string; target: string }
 type Graph = { nodes: Note[]; links: Edge[]; updatedAt: string }
 type Point = Note & SimulationNodeDatum
 
-const colors: Record<string, string> = { "AI 대화": "#9aa8fb", "주제": "#63d4b8", "원본": "#eeb47e", "보관함": "#e8c76b" }
-const color = (group: string) => colors[group] || "#c0b1d6"
+const colors: Record<string, string> = { "AI 대화": "var(--chart-1)", "주제": "var(--chart-2)", "원본": "var(--chart-3)", "보관함": "var(--chart-4)" }
+const color = (group: string) => colors[group] || "var(--chart-5)"
 
 function makeLayout(graph: Graph) {
   const points: Point[] = graph.nodes.map(node => ({ ...node }))
@@ -34,7 +38,7 @@ function makeLayout(graph: Graph) {
   return { points, byId: new Map(points.map(p => [p.id, p])) }
 }
 
-function MapView({ graph, lock }: { graph: Graph; lock: () => void }) {
+function MapView({ graph }: { graph: Graph }) {
   const [query, search] = useState("")
   const [active, select] = useState("")
   const [zoom, setZoom] = useState(1)
@@ -54,11 +58,10 @@ function MapView({ graph, lock }: { graph: Graph; lock: () => void }) {
     }
   }
   return <>
-    <div className={styles.heading}>
-      <div><h1>지식그래프</h1><p>노트 {points.length}개 · 연결 {graph.links.length}개</p></div>
-      <button className={styles.outline} onClick={lock}><LockKeyhole size={15}/>잠그기</button>
-    </div>
-    <div className={styles.workspace}>
+    <header className="mb-6 flex items-center justify-between gap-4">
+      <div><h1 className="space-page-title">지식그래프</h1><p className="mt-1 text-sm text-muted-foreground">노트 {points.length}개 · 연결 {graph.links.length}개</p></div>
+    </header>
+    <div className="space-panel grid overflow-hidden @3xl:grid-cols-[minmax(0,1fr)_minmax(14rem,30%)]">
       <section className={styles.map} aria-label="노트 연결 지도">
         <svg viewBox="0 0 800 470" className={styles.svg} aria-label="노트를 선택해 연결 확인"
           onPointerDown={e => {
@@ -78,7 +81,7 @@ function MapView({ graph, lock }: { graph: Graph; lock: () => void }) {
               const a = byId.get(e.source), b = byId.get(e.target)
               if (!a || !b) return null
               const lit = e.source === active || e.target === active
-              return <line key={e.source + e.target} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={lit ? "#86dbc2" : "#465855"} opacity={!selected || lit ? 1 : 0.35} strokeWidth={lit ? 2 : 1.4}/>
+              return <line key={e.source + e.target} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={lit ? "var(--primary)" : "var(--muted-foreground)"} opacity={lit ? 1 : selected ? 0.2 : 0.55} strokeWidth={lit ? 2 : 1.4}/>
             })}
             {points.map(n => {
               const isActive = n.id === active
@@ -97,61 +100,55 @@ function MapView({ graph, lock }: { graph: Graph; lock: () => void }) {
         </svg>
         <div className={styles.legend}>{Array.from(new Set(graph.nodes.map(n => n.group))).map(g =>
           <span key={g}><i style={{ background: color(g) }}/>{g}</span>)}</div>
-        <div className={styles.tools}>
-          <button aria-label="축소" onClick={() => setZoom(z => Math.max(0.5, z / 1.3))}><Minus size={17}/></button>
-          <button aria-label="지도 위치 초기화" onClick={() => { setPan({ x: 0, y: 0 }); setZoom(1) }}><Crosshair size={17}/></button>
-          <button aria-label="확대" onClick={() => setZoom(z => Math.min(6, z * 1.3))}><Plus size={17}/></button>
+        <div className="absolute right-3 bottom-3 flex rounded-lg border bg-card p-0.5 shadow-xs">
+          <Button size="icon" variant="ghost" aria-label="축소" onClick={() => setZoom(z => Math.max(0.5, z / 1.3))}><Minus size={17}/></Button>
+          <Button size="icon" variant="ghost" aria-label="지도 위치 초기화" onClick={() => { setPan({ x: 0, y: 0 }); setZoom(1) }}><Crosshair size={17}/></Button>
+          <Button size="icon" variant="ghost" aria-label="확대" onClick={() => setZoom(z => Math.min(6, z * 1.3))}><Plus size={17}/></Button>
         </div>
       </section>
-      <aside className={styles.side}>
+      <aside className="min-w-0 border-t p-4 @3xl:border-t-0 @3xl:border-l">
         {selected ? <>
-          <div className={styles.sideTop}><span>{selected.group}</span><button aria-label="노트 목록으로" onClick={() => select("")}><X size={17}/></button></div>
-          <h2>{selected.title}</h2>
-          <h3>연결된 노트 · {adjacent.size}</h3>
-          {!adjacent.size && <p>이 노트에 연결된 문서가 아직 없어요.</p>}
+          <div className="mb-2 flex items-center justify-between text-xs text-muted-foreground"><span>{selected.group}</span><Button size="icon" variant="ghost" aria-label="노트 목록으로" onClick={() => select("")}><X size={17}/></Button></div>
+          <h2 className="text-lg leading-snug font-semibold break-words">{selected.title}</h2>
+          <h3 className="mt-5 mb-2 text-sm font-medium">연결된 노트 · {adjacent.size}</h3>
+          {!adjacent.size && <p className="text-sm text-muted-foreground">이 노트에 연결된 문서가 아직 없어요.</p>}
           {Array.from(adjacent).map(id => byId.get(id)).filter(n => n !== undefined).map(n =>
             <button className={styles.row} key={n.id} onClick={() => focus(n)}><CircleDot size={15} color={color(n.group)}/>{n.title}</button>)}
         </> : <>
-          <h2>노트 목록</h2>
-          <label className={styles.search}><Search size={16}/><input aria-label="노트 제목 검색" placeholder="제목 검색" value={query} onChange={e => search(e.target.value)}/></label>
-          <div className={styles.list}>{matches.map(n => <button className={styles.row} key={n.id} onClick={() => focus(n)}>
+          <h2 className="font-semibold">노트 목록</h2>
+          <label className="relative my-3 block"><Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"/><Input className="pl-9" aria-label="노트 제목 검색" placeholder="제목 검색" value={query} onChange={e => search(e.target.value)}/></label>
+          <div className="max-h-64 overflow-y-auto @3xl:max-h-[48vh]">{matches.map(n => <button className={styles.row} key={n.id} onClick={() => focus(n)}>
             <CircleDot size={15} color={color(n.group)}/><span>{n.title}</span></button>)}</div>
-          {!matches.length && <p>{graph.nodes.length ? "검색 결과가 없어요." : "보관함에 노트를 추가해 주세요."}</p>}
+          {!matches.length && <p className="text-sm text-muted-foreground">{graph.nodes.length ? "검색 결과가 없어요." : "보관함에 노트를 추가해 주세요."}</p>}
         </>}
       </aside>
     </div>
-    <p className={styles.updated}>마지막 동기화 · {new Date(graph.updatedAt).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })} KST</p>
+    <p className="mt-3 text-xs text-muted-foreground">마지막 동기화 · {new Date(graph.updatedAt).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })} KST</p>
   </>
 }
 
 export default function KnowledgeView() {
-  const [graph, setGraph] = useState<Graph | null>(null)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState("")
-  async function unlock(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault()
-    const form = e.currentTarget
-    const password = new FormData(form).get("password")
-    setBusy(true); setError("")
-    try {
-      const res = await fetch("/api/knowledge", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password }), cache: "no-store" })
-      if (res.status === 401) { setError("비밀번호를 확인해 주세요."); return }
-      if (!res.ok) throw new Error()
-      const data: Graph = await res.json()
-      form.reset(); setGraph(data)
-    } catch { setError("그래프를 불러올 수 없어요. 잠시 후 다시 시도해 주세요.") }
-    finally { setBusy(false) }
-  }
-  return <main className={styles.shell}>
-    <nav className={styles.nav}><Link href="/"><ArrowLeft size={15}/>Tricalas Space</Link><Network size={22}/></nav>
-    <div className={styles.inner}>{graph ? <MapView graph={graph} lock={() => setGraph(null)}/> :
-      <div className={styles.gate}><div className={styles.gateIcon}><Network size={33}/></div>
-        <h1>내 지식그래프</h1><p>비밀번호를 입력해 보관함의 노트와 연결을 살펴보세요.</p>
-        <form onSubmit={unlock}><label htmlFor="vault-password">비밀번호</label>
-          <input id="vault-password" name="password" type="password" autoComplete="current-password" required maxLength={256}/>
-          {error && <p className={styles.error} role="alert">{error}</p>}
-          <button type="submit" disabled={busy}>{busy ? "불러오는 중…" : "그래프 열기"}<ArrowRight size={17}/></button>
-        </form>
-      </div>}</div>
-  </main>
+  const { user } = useAuth()
+  const graph = useQuery({
+    queryKey: ["knowledge-graph", user?.id],
+    enabled: !!user,
+    gcTime: 0,
+    retry: false,
+    queryFn: async ({ signal }) => {
+      const response = await apiFetch("/api/knowledge", { cache: "no-store", signal })
+      if (response.status === 403) throw new Error("이 계정에는 개인 지식그래프를 볼 권한이 없어요.")
+      if (!response.ok) throw new Error("그래프를 불러올 수 없어요. 잠시 후 다시 시도해 주세요.")
+      return await response.json() as Graph
+    },
+  })
+
+  if (graph.data && !graph.isError) return <MapView graph={graph.data} />
+  return <>
+    <h1 className="space-page-title mb-6">지식그래프</h1>
+    <div className="space-panel p-5 text-sm text-muted-foreground">
+      {graph.isError
+        ? <p role="alert">{graph.error.message}</p>
+        : <p role="status">그래프를 불러오는 중…</p>}
+    </div>
+  </>
 }

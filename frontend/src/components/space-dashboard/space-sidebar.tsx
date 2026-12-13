@@ -47,7 +47,8 @@ export function SpaceSidebar({ adminLinks = [], tagLinks = [] }: { adminLinks?: 
   const onHome = pathname === "/"
   const { isMobile, open, setOpen, openMobile, setOpenMobile } = useSidebar()
   const [panel, setPanel] = useState(onHome ? "home" :
-    pathname === "/profile" || pathname.startsWith("/settings") ? "account" : interests[0].href)
+    pathname === "/profile" || pathname.startsWith("/settings") ? "account" :
+    (interests.find(item => item.href === pathname)?.href ?? interests[0].href))
   const interest = interests.find(item => item.href === panel)
   const title = interest?.title ?? (panel === "account" ? "프로필" : "공간 홈")
 
