@@ -7,7 +7,7 @@ import { interests } from "@/components/space-dashboard/interests"
 export default function Home() {
   return (
     <AppLayout publicView>
-      <div className="mx-auto w-full max-w-6xl px-6 sm:px-10">
+      <div className="mx-auto w-full max-w-6xl px-4 sm:px-10">
         <SpaceBanner />
         <section id="collection" aria-labelledby="interests-title" className="py-8 sm:py-10">
           <h2 id="interests-title" className="mb-5 text-2xl font-semibold tracking-tight">내 관심사</h2>
