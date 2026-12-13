@@ -1,16 +1,15 @@
 export const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000').replace(/\/$/, '');
 
 function isMenuPath(path: string | null) {
-  return !!path && /^\/[a-z0-9-]+$/.test(path) && path !== '/login' && path !== '/stocks';
+  return !!path && (/^\/[a-z0-9-]+$/.test(path) || /^\/(stocks|signals|recommendations)\/kr$/.test(path) || /^\/signals\/(kr\/)?\d+$/.test(path)) && path !== '/login' && path !== '/stocks';
 }
 
 export function loginDestination(next: string | null) {
-  if (next === 'stock-dashboard') return '/stocks/dashboard';
+  if (next === 'stock-dashboard') return '/stocks';
   return next && isMenuPath(next) ? next : '/stocks';
 }
 
 export function loginPath(pathname: string) {
-  if (pathname === '/stocks/dashboard') return '/login?next=stock-dashboard';
   return isMenuPath(pathname) ? '/login?next=' + encodeURIComponent(pathname) : '/login';
 }
 

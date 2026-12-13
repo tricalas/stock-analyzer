@@ -176,10 +176,10 @@ def get_ma_signals(
     signal_type: Optional[Literal['buy','sell','approaching','pullback']] = None,
     return_filter: Literal['all','positive','negative','flat','unknown'] = 'all',
     search: str = Query('', max_length=50), days: int = Query(10, ge=1, le=30),
-    sort: Literal['latest','return_desc','return_asc'] = 'latest', db: Session = Depends(get_db)
+    market: Literal['US','KR'] | None = None, sort: Literal['latest','return_desc','return_asc'] = 'latest', db: Session = Depends(get_db)
 ):
     from app.signal_feed import signal_feed
-    return signal_feed(db,'ma',skip,limit,strategy,signal_type,return_filter,search,days,sort)
+    return signal_feed(db,'ma',skip,limit,strategy,signal_type,return_filter,search,days,sort,market)
 
 
 @router.delete("/api/signals/ma", dependencies=[Depends(get_admin_user)])
@@ -214,7 +214,7 @@ def delete_ma_signals(
 
 @router.get("/api/signals/dashboard")
 def get_signal_dashboard(
-    db: Session = Depends(get_db)
+    market: Literal['US', 'KR'] | None = None, db: Session = Depends(get_db)
 ):
     """
     시그널 대시보드 통계
@@ -236,10 +236,11 @@ def get_signal_dashboard(
     # 최근 10일 시그널
     ten_days_ago = date.today() - timedelta(days=10)
 
-    signals = db.query(StockSignal).filter(
-        StockSignal.is_active == True,
-        StockSignal.signal_date >= ten_days_ago
-    ).all()
+    query = db.query(StockSignal).filter(
+        StockSignal.is_active == True, StockSignal.signal_date >= ten_days_ago)
+    if market:
+        query = query.join(Stock).filter(Stock.market == market, Stock.collection_rank.isnot(None))
+    signals = query.all()
 
     # 전략별 카운트
     signals_by_strategy = {}
@@ -261,10 +262,7 @@ def get_signal_dashboard(
     avg_return = sum(returns) / len(returns) if returns else 0
 
     # 최근 시그널 (10개)
-    recent_signals = db.query(StockSignal).filter(
-        StockSignal.is_active == True,
-        StockSignal.signal_date >= ten_days_ago
-    ).order_by(desc(StockSignal.signal_date), desc(StockSignal.id)).limit(10).all()
+    recent_signals = query.order_by(desc(StockSignal.signal_date), desc(StockSignal.id)).limit(10).all()
 
     recent_signals_data = []
     for signal in recent_signals:
@@ -462,10 +460,10 @@ def get_stored_signals(
     strategy: Optional[str] = None,
     return_filter: Literal['all','positive','negative','flat','unknown'] = 'all',
     search: str = Query('', max_length=50), days: int = Query(10, ge=1, le=30),
-    sort: Literal['latest','return_desc','return_asc'] = 'latest', db: Session = Depends(get_db)
+    market: Literal['US','KR'] | None = None, sort: Literal['latest','return_desc','return_asc'] = 'latest', db: Session = Depends(get_db)
 ):
     from app.signal_feed import signal_feed
-    return signal_feed(db,'trendline',skip,limit,strategy,signal_type,return_filter,search,days,sort)
+    return signal_feed(db,'trendline',skip,limit,strategy,signal_type,return_filter,search,days,sort,market)
 
 
 @router.delete("/api/signals", dependencies=[Depends(get_admin_user)])

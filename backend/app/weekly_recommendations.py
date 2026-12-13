@@ -1,4 +1,4 @@
-"""Causal decline/recovery/consolidation evidence, frozen once for each closed US week."""
+"""Causal decline/recovery/consolidation evidence, frozen once for each closed market week."""
 from collections import defaultdict
 from datetime import timedelta, datetime
 from functools import lru_cache
@@ -6,7 +6,7 @@ import json
 import math
 import statistics
 from sqlalchemy import text
-from app.models import Stock, StockPriceHistory, PipelineRun, WeeklyPatternReport, WeeklyPatternItem
+from app.models import Stock, StockPriceHistory, PipelineRun, WeeklyPatternReport, WeeklyPatternItem, KoreanWeeklyPatternReport, KoreanWeeklyPatternItem
 from app.market_clock import latest_session, calendar
 from app.freshness import session_close
 from app.ma90_snapshots import SnapshotBusy
@@ -24,23 +24,28 @@ STRATEGIES = {'golden_cross':'20/60일 골든크로스','ma_breakout_up':'90일�
               'descending_trendline_breakout':'하락 추세선 돌파'}
 
 
-def completed_week_session(now=None):
-    day = latest_session(now)[0]
+def report_models(market):
+    return {'US': (WeeklyPatternReport, WeeklyPatternItem),
+            'KR': (KoreanWeeklyPatternReport, KoreanWeeklyPatternItem)}[market]
+
+
+def completed_week_session(now=None, market='US'):
+    day = latest_session(now, market=market)[0]
     friday = day+timedelta(days=4-day.weekday())
-    end = calendar().date_to_session(str(friday),direction='previous').date()
+    end = calendar(market).date_to_session(str(friday),direction='previous').date()
     if day < end:
-        end = calendar().date_to_session(str(friday-timedelta(days=7)),direction='previous').date()
+        end = calendar(market).date_to_session(str(friday-timedelta(days=7)),direction='previous').date()
     return end
 
 
 @lru_cache(maxsize=64)
-def screening_sessions(day):
-    return tuple(s.date() for s in calendar().sessions_in_range(str(day-timedelta(days=900)),str(day))[-HISTORY_SESSIONS:])
+def screening_sessions(day, market='US'):
+    return tuple(s.date() for s in calendar(market).sessions_in_range(str(day-timedelta(days=900)),str(day))[-HISTORY_SESSIONS:])
 
 
-def confirmed_rows(prices,days):
+def confirmed_rows(prices,days, market='US'):
     rows = [prices.get(d) for d in days]
-    if any(r is None or r.updated_at is None or r.updated_at < session_close(d) for d,r in zip(days,rows)):
+    if any(r is None or r.updated_at is None or r.updated_at < session_close(d, market) for d,r in zip(days,rows)):
         return 'missing',None
     if any(r.close_price is None or not math.isfinite(r.close_price) or r.close_price <= 0 for r in rows):
         return 'invalid',None
@@ -60,10 +65,10 @@ def consolidation(closes):
     return dict(near_sessions=near,ma90_distance=distances[-1],range_percent=width,drift_percent=drift)
 
 
-def pattern_evidence(prices,day):
-    days=screening_sessions(day)
+def pattern_evidence(prices,day, market='US'):
+    days=screening_sessions(day, market)
     if len(days)!=HISTORY_SESSIONS or not prices or min(prices)>days[0]:return 'insufficient',None
-    status,rows=confirmed_rows(prices,days)
+    status,rows=confirmed_rows(prices,days,market)
     if status!='valid':return status,None
     closes=[r.close_price for r in rows]
     sideways=consolidation(closes)
@@ -94,10 +99,10 @@ def pattern_evidence(prices,day):
     return 'no_pattern',None
 
 
-def candidate_evidence(prices,day):
-    status,pattern=pattern_evidence(prices,day)
+def candidate_evidence(prices,day, market='US'):
+    status,pattern=pattern_evidence(prices,day,market)
     if status!='matched':return status,None
-    days=screening_sessions(day)
+    days=screening_sessions(day, market)
     bars=[{k:getattr(prices[d],k) for k in ('date','open_price','high_price','low_price','close_price','volume')} for d in days]
     try:
         validate_bars(bars)
@@ -124,14 +129,14 @@ def ranking_key(item):
     return (-item['signal_count'],-item['latest_signal_date'].toordinal(),-item['average_turnover'],item['symbol'])
 
 
-def eligible_stocks(db):
-    return db.query(Stock).filter(Stock.market=='US',Stock.is_active==True,Stock.collection_rank!=None,
+def eligible_stocks(db, market='US'):
+    return db.query(Stock).filter(Stock.market==market,Stock.is_active==True,Stock.collection_rank!=None,
         ~Stock.recovery_issue.has(status='reviewed')).order_by(Stock.id).all()
 
 
-def recent_candidates(db,end,stocks):
+def recent_candidates(db,end,stocks, market='US'):
     """Cheap 99-session prefilter; current proximity to MA200 is not a requirement."""
-    days=screening_sessions(end)[-99:]
+    days=screening_sessions(end, market)[-99:]
     prices=defaultdict(dict)
     for row in db.query(StockPriceHistory.stock_id,StockPriceHistory.date,StockPriceHistory.close_price,
             StockPriceHistory.updated_at).filter(StockPriceHistory.stock_id.in_([s.id for s in stocks]),
@@ -140,58 +145,69 @@ def recent_candidates(db,end,stocks):
     result=[]
     for stock in stocks:
         if (stock.history_precision_version or 0)<1:continue
-        status,rows=confirmed_rows(prices[stock.id],days)
+        status,rows=confirmed_rows(prices[stock.id],days,market)
         if status=='valid' and consolidation([r.close_price for r in rows]) is not None:result.append(stock)
     return result
 
 
-def history_key(end):return 'weekly-pattern-history:'+str(end)
+def history_key(end, market='US'):
+    prefix = 'weekly-pattern-history:' if market == 'US' else 'weekly-pattern-history:KR:'
+    return prefix + str(end)
 
 
-def schedule_pattern_history(db,now=None):
+def completed_source(db, market, end):
+    return db.query(PipelineRun).filter(
+        PipelineRun.market == market, PipelineRun.scope == 'all', PipelineRun.session_date == end,
+        PipelineRun.status.in_(['completed', 'partial']), PipelineRun.completed_at.isnot(None),
+    ).order_by(PipelineRun.completed_at.desc()).first()
+
+
+def schedule_pattern_history(db,now=None, market='US'):
     from app.workflow import create_run
-    end=completed_week_session(now)
-    if db.get(WeeklyPatternReport,end) is not None or db.query(PipelineRun).filter_by(active_key='US').first():return None
-    if db.query(PipelineRun).filter_by(daily_key=history_key(end)).first():return None
-    candidates=recent_candidates(db,end,eligible_stocks(db))
+    Report, _ = report_models(market)
+    end=completed_week_session(now, market)
+    if db.get(Report,end) is not None or db.query(PipelineRun).filter_by(active_key=market).first():return None
+    if db.query(PipelineRun).filter_by(daily_key=history_key(end, market)).first():return None
+    if completed_source(db, market, end) is None:return None
+    candidates=recent_candidates(db,end,eligible_stocks(db, market), market)
     pending=[s.id for s in candidates if (s.history_records_count or 0)<HISTORY_SESSIONS and (s.history_lookback_days or 0)<HISTORY_DAYS]
     if not pending:return None
-    return create_run(db,scope='retry',days=HISTORY_DAYS,daily_key=history_key(end),stock_ids=pending)
+    return create_run(db,scope='retry',days=HISTORY_DAYS,daily_key=history_key(end, market),stock_ids=pending, market=market)
 
 
-def ensure_weekly_report(db,now=None):
-    end=completed_week_session(now)
-    if db.get(WeeklyPatternReport,end) is not None:return False
-    if db.bind.dialect.name=='postgresql' and not db.execute(text('SELECT pg_try_advisory_xact_lock(813452906)')).scalar():
+def ensure_weekly_report(db,now=None, market='US'):
+    Report, Item = report_models(market)
+    end=completed_week_session(now, market)
+    if db.get(Report,end) is not None:return False
+    if db.bind.dialect.name=='postgresql' and not db.execute(text('SELECT pg_try_advisory_xact_lock(:lock)'), {'lock': 813452906 if market == 'US' else 813452913}).scalar():
         raise SnapshotBusy('Weekly report generation is already running')
-    if db.get(WeeklyPatternReport,end) is not None:return False
-    source=db.query(PipelineRun).filter(PipelineRun.market=='US',PipelineRun.session_date==end,PipelineRun.status.in_(['completed','partial']),
-        PipelineRun.completed_at!=None).order_by(PipelineRun.completed_at.desc()).first()
-    if source is None or db.query(PipelineRun).filter_by(active_key='US').first():return False
-    stocks=eligible_stocks(db)
-    candidates=recent_candidates(db,end,stocks)
-    expansion=db.query(PipelineRun).filter_by(daily_key=history_key(end)).first()
+    if db.get(Report,end) is not None:return False
+    source=completed_source(db, market, end)
+    if source is None or db.query(PipelineRun).filter_by(active_key=market).first():return False
+    stocks=eligible_stocks(db, market)
+    candidates=recent_candidates(db,end,stocks,market)
+    expansion=db.query(PipelineRun).filter_by(daily_key=history_key(end, market)).first()
     if any((s.history_records_count or 0)<HISTORY_SESSIONS and (s.history_lookback_days or 0)<HISTORY_DAYS for s in candidates):
         if expansion is None or expansion.status not in ('completed','partial'):return False
     prices=defaultdict(dict)
     for row in db.query(StockPriceHistory).filter(StockPriceHistory.stock_id.in_([s.id for s in candidates]),
-            StockPriceHistory.date>=screening_sessions(end)[0],StockPriceHistory.date<=end).all():
+            StockPriceHistory.date>=screening_sessions(end, market)[0],StockPriceHistory.date<=end).all():
         prices[row.stock_id][row.date]=row
     counts=dict(insufficient=0,missing=0,invalid=0,matched=0,no_pattern=0,not_sideways=0)
     picks=[]
     for stock in candidates:
-        status,evidence=candidate_evidence(prices[stock.id],end)
+        status,evidence=candidate_evidence(prices[stock.id],end,market)
         counts[status]+=1
         if evidence is None or not evidence['signals']:continue
         evidence['latest_signal_date']=datetime.fromisoformat(evidence['latest_signal_date']).date()
         picks.append(dict(stock_id=stock.id,symbol=stock.symbol,name=stock.name,exchange=stock.exchange,
                           naver_symbol=stock.naver_symbol,**evidence))
     picks.sort(key=ranking_key)
-    previous_end=calendar().date_to_session(str(end-timedelta(days=end.weekday()+3)),direction='previous').date()
-    previous=db.get(WeeklyPatternReport,previous_end)
-    old={(r.stock_id,r.symbol) for r in db.query(WeeklyPatternItem).filter_by(week_end=previous_end)} if previous else set()
+    previous_end=calendar(market).date_to_session(str(end-timedelta(days=end.weekday()+3)),direction='previous').date()
+    previous=db.get(Report,previous_end)
+    old={(r.stock_id,r.symbol) for r in db.query(Item).filter_by(week_end=previous_end)} if previous else set()
     selected=picks[:10]
-    report=WeeklyPatternReport(week_end=end,week_start=end+timedelta(days=7-end.weekday()),
+    report=Report(week_end=end,week_start=end+timedelta(days=7-end.weekday()),
         published_at=datetime.utcnow(),methodology=METHODOLOGY,source_run_id=source.id,
         previous_week_end=previous_end if previous else None,target_count=len(stocks),
         evaluated_count=len(candidates)-counts['insufficient']-counts['missing']-counts['invalid'],
@@ -203,7 +219,7 @@ def ensure_weekly_report(db,now=None):
     for rank,item in enumerate(selected,1):
         signals=item.pop('signals');pattern=item.pop('pattern')
         weekly='uncompared' if previous is None else ('continuing' if (item['stock_id'],item['symbol']) in old else 'new')
-        db.add(WeeklyPatternItem(week_end=end,rank=rank,signals_json=json.dumps(signals,ensure_ascii=False),
+        db.add(Item(week_end=end,rank=rank,signals_json=json.dumps(signals,ensure_ascii=False),
             pattern_json=json.dumps(pattern,ensure_ascii=False),weekly_status=weekly,**item))
     db.flush()
     return True

@@ -1,5 +1,6 @@
 'use client';
 
+import { marketCap, marketName, marketMoney } from '@/lib/market';
 import FreshnessDetails from './FreshnessDetails';
 import Link from 'next/link';
 import React, { useState, useEffect } from 'react';
@@ -27,14 +28,7 @@ import {
 import { cn } from '@/lib/utils';
 
 // Helper functions moved outside component to prevent recreation on each render
-const formatNumber = (num?: number) => num ? num.toLocaleString() : '-';
 const formatPercent = (num?: number) => num != null ? `${num > 0 ? '+' : ''}${num.toFixed(2)}%` : '-';
-const formatMarketCap = (num?: number) => {
-  if (!num) return '-';
-  if (num >= 1e12) return `${(num / 1e12).toFixed(1)}조`;
-  if (num >= 1e8) return `${(num / 1e8).toFixed(0)}억`;
-  return num.toLocaleString();
-};
 
 const getTextColor = (percent: number) => {
   if (percent > 0) return 'text-green-600 dark:text-green-400';
@@ -233,15 +227,15 @@ const StockItem = React.memo<StockItemProps>(({
             <div className="flex items-center gap-2 text-xs text-muted-foreground">
               <span>{stock.symbol}</span>
               <span className="text-muted-foreground/50">·</span>
-              <span>{stock.exchange || stock.market}</span>
+              <span>{marketName(stock.market)} · {stock.exchange || stock.market}</span>
               <span className="text-muted-foreground/50">·</span>
-              <span>{formatMarketCap(stock.market_cap)}</span>
+              <span>{marketCap(stock.market_cap, stock.market)}</span>
             </div>
           </div>
 
           {/* Right: Price Info */}
           <div className="text-right shrink-0">
-            {isSnapshot && <div className="text-sm tabular-nums">${stock.current_price?.toLocaleString('en-US', { maximumFractionDigits: 6 })}</div>}
+            {isSnapshot && <div className="text-sm tabular-nums">{stock.current_price != null ? marketMoney(stock.current_price, stock.market) : '—'}</div>}
             <div className={cn("text-[15px] font-semibold tabular-nums", getTextColor(changePercent))}>
               {formatPercent(changePercent)}
             </div>
@@ -405,9 +399,9 @@ const StockItem = React.memo<StockItemProps>(({
       </td>
 
       <td className="px-4 py-3 whitespace-nowrap text-right">
-        {isSnapshot ? <span className="text-sm tabular-nums">${stock.current_price?.toLocaleString('en-US', { maximumFractionDigits: 6 })}</span> : <span className={cn("inline-flex items-center text-sm", getTextColor(changePercent))}>
+        {isSnapshot ? <span className="text-sm tabular-nums">{stock.current_price != null ? marketMoney(stock.current_price, stock.market) : '—'}</span> : <span className={cn("inline-flex items-center text-sm", getTextColor(changePercent))}>
           {changeAmount >= 0 ? <ArrowUpIcon className="w-3 h-3 mr-1" /> : <ArrowDownIcon className="w-3 h-3 mr-1" />}
-          {formatNumber(Math.abs(changeAmount))}
+          {marketMoney(Math.abs(changeAmount), stock.market)}
         </span>}
       </td>
 
@@ -428,11 +422,11 @@ const StockItem = React.memo<StockItemProps>(({
       </td>}
 
       <td className="px-4 py-3 whitespace-nowrap text-right text-sm tabular-nums">
-        {formatMarketCap(stock.market_cap)}
+        {marketCap(stock.market_cap, stock.market)}
       </td>
 
       <td className="px-4 py-3 whitespace-nowrap text-center">
-        <span className="text-xs text-muted-foreground">{stock.exchange || stock.market}</span>
+        <span className="text-xs text-muted-foreground">{marketName(stock.market)} · {stock.exchange || stock.market}</span>
       </td>
 
       <td className="px-4 py-3">

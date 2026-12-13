@@ -1,5 +1,6 @@
 'use client';
 
+import { marketMoney } from '@/lib/market';
 import { useMemo } from 'react';
 import {
   ComposedChart,
@@ -37,6 +38,7 @@ interface Signal {
 }
 
 interface MASignalChartProps {
+  market?: string;
   chartData: ChartDataPoint[];
   signals?: Signal[];
   showMA20?: boolean;
@@ -56,6 +58,7 @@ const COLORS = {
 
 export default function MASignalChart({
   chartData,
+  market = 'US',
   signals = [],
   showMA20 = true,
   showMA60 = true,
@@ -103,10 +106,7 @@ export default function MASignalChart({
     });
   }, [signals, chartData]);
 
-  const formatPrice = (value: number) => {
-    if (value >= 1000) return `$${(value / 1).toLocaleString()}`;
-    return `$${value.toFixed(2)}`;
-  };
+  const formatPrice = (value: number) => marketMoney(value, market);
 
   const formatDate = (dateStr: string) => {
     const d = new Date(dateStr);

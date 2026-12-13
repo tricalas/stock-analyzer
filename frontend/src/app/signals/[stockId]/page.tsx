@@ -1,5 +1,6 @@
 'use client';
 
+import { marketMoney, marketName } from '@/lib/market';
 import FreshnessDetails from '@/components/FreshnessDetails';
 import type { Freshness } from '@/lib/freshness';
 import { apiFetch, API_BASE_URL } from '@/lib/http';
@@ -67,7 +68,7 @@ export default function StockMAAnalysisPage() {
 
   const formatPrice = (price: number | null) => {
     if (price === null) return '-';
-    return `$${price.toLocaleString()}`;
+    return marketMoney(price, data?.market || 'US');
   };
 
   const getAlignmentBadge = (alignment: string) => {
@@ -132,7 +133,7 @@ export default function StockMAAnalysisPage() {
           {data && (
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-3 flex-wrap">
-                <h1 className="space-page-title truncate">{data.name}</h1>
+                <h1 className="space-page-title truncate">{data.name}</h1><span className="text-sm text-muted-foreground">{marketName(data.market)} 주식</span>
               <FreshnessDetails value={data?.freshness}/>
                 <span className="text-muted-foreground">{data.symbol}</span>
                 {getAlignmentBadge(data.alignment)}
@@ -219,7 +220,7 @@ export default function StockMAAnalysisPage() {
                 <CardTitle className="text-base">가격 차트 (180일)</CardTitle>
               </CardHeader>
               <CardContent>
-                <MASignalChart
+                <MASignalChart market={data.market}
                   chartData={data.chart_data}
                   signals={data.recent_signals}
                   showMA20={true}

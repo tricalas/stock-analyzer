@@ -1,5 +1,7 @@
 'use client';
 
+import { useState } from 'react';
+import { marketName, type Market } from '@/lib/market';
 import { apiFetch, API_BASE_URL } from '@/lib/http';
 
 import { useQuery } from '@tanstack/react-query';
@@ -83,11 +85,12 @@ const STRATEGY_COLORS: Record<string, string> = {
 };
 
 export default function SignalDashboardPage() {
+  const [market, setMarket] = useState<Market>('US');
   const { data, isLoading, error, refetch, isFetching } = useQuery({
-    queryKey: ['signal-dashboard'],
+    queryKey: ['signal-dashboard', market],
     queryFn: async () => {
       const response = await apiFetch(
-        `${API_BASE_URL}/api/signals/dashboard`
+        `${API_BASE_URL}/api/signals/dashboard?market=${market}`
       );
       if (!response.ok) throw new Error('Failed to fetch dashboard');
       return response.json() as Promise<DashboardResponse>;
@@ -136,13 +139,13 @@ export default function SignalDashboardPage() {
   };
 
   return (
-    <AppLayout>
+    <AppLayout market={market}>
       <div className="space-y-6">
         {/* Header */}
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <PieChart className="h-6 w-6 text-primary" />
-            <h1 className="space-page-title">시그널 대시보드</h1>
+            <h1 className="space-page-title">{marketName(market)} 시그널 통계</h1>
           </div>
           <Button
             variant="outline"
@@ -155,6 +158,11 @@ export default function SignalDashboardPage() {
           </Button>
         </div>
 
+        <label className="flex items-center gap-2 text-sm">시장
+          <select className="rounded-md border bg-background px-2 py-1" value={market} onChange={e => setMarket(e.target.value as Market)}>
+            <option value="US">미국 주식</option><option value="KR">한국 주식</option>
+          </select>
+        </label>
         {isLoading ? (
           <div className="flex flex-col items-center justify-center py-20">
             <div className="animate-spin rounded-full h-10 w-10 border-2 border-primary border-t-transparent"></div>
@@ -320,7 +328,7 @@ export default function SignalDashboardPage() {
             <Card>
               <CardHeader className="flex flex-row items-center justify-between">
                 <CardTitle className="text-base">최근 시그널</CardTitle>
-                <Link href="/signals">
+                <Link href={market === 'KR' ? '/signals/kr' : '/signals'}>
                   <Button variant="ghost" size="sm">
                     전체보기
                   </Button>

@@ -1,6 +1,6 @@
 import type { Freshness } from './freshness';
 export type SignalCategory = 'ma' | 'trendline';
-export interface FeedFilters { category: SignalCategory; strategy: string; returnFilter: string; search: string; days: number; sort: string }
+export interface FeedFilters { market?: 'US' | 'KR'; category: SignalCategory; strategy: string; returnFilter: string; search: string; days: number; sort: string }
 export interface FeedSignal {
   naver_symbol?: string | null;
   id: number; stock_id: number; symbol: string; name: string; market: string; exchange?: string | null;
@@ -22,6 +22,7 @@ export const strategies: Record<SignalCategory, Record<string, string>> = {
 export function signalFeedPath(filters: FeedFilters, skip = 0) {
   const params = new URLSearchParams({ skip: String(skip), limit: '30', days: String(filters.days), sort: filters.sort,
     return_filter: filters.returnFilter, search: filters.search.trim() });
+  if (filters.market) params.set('market', filters.market);
   if (filters.strategy !== 'all') params.set('strategy', filters.strategy);
   return `/api/signals${filters.category === 'ma' ? '/ma' : ''}?${params}`;
 }

@@ -38,6 +38,36 @@ class WeeklyRecommendations(fixtures.Regressions):
         r=self.client.get('/api/recommendations',params=params,headers=self.headers(user))
         self.assertEqual(r.status_code,200,r.text);return r.json()
 
+    def test_korean_week_uses_its_own_calendar_source_and_archive(self):
+        history, _ = self.ready()
+        us = self.publish()
+        self.assertFalse(ensure_weekly_report(self.db, now=self.now, market='KR'))
+        self.assertIsNone(self.get(market='KR')['report'])
+        kr = Stock(symbol='005930', name='삼성전자', market='KR', exchange='KOSPI',
+                   collection_rank=1, history_precision_version=1, is_active=True, history_records_count=451)
+        self.db.add_all([kr, PipelineRun(id='kr-source', market='KR', session_date=self.day,
+            status='completed', stage='completed', completed_at=self.now)])
+        self.db.flush()
+        for day, source_day in zip(screening_sessions(self.day, 'KR'), sorted(history)):
+            source = history[source_day]
+            self.db.add(StockPriceHistory(stock_id=kr.id, date=day, open_price=source.open_price,
+                close_price=source.close_price, high_price=source.high_price, low_price=source.low_price,
+                volume=source.volume, updated_at=session_close(day,'KR')+timedelta(minutes=1)))
+        self.db.commit()
+        self.assertTrue(ensure_weekly_report(self.db, now=self.now, market='KR'))
+        self.db.commit()
+        self.assertEqual(self.get(market='KR')['report']['source_run_id'], 'kr-source')
+        self.assertEqual(self.get()['report']['source_run_id'], us.source_run_id)
+        picks = self.get(market='KR')['items']
+        self.assertEqual([(p['symbol'], p['market']) for p in picks], [('005930', 'KR')])
+        sessions = screening_sessions(self.day, market='KR')
+        self.assertEqual(len(sessions),451)
+        self.assertNotIn(date(2026,6,3),sessions)
+        self.assertNotIn(date(2026,7,17),sessions)
+        kr_close = datetime(2026,12,11,7)
+        self.assertEqual(completed_week_session(kr_close, market='KR'), self.day)
+        self.assertLess(completed_week_session(kr_close), self.day)
+
     def change_close(self,row,value):
         row.close_price=row.open_price=value;row.high_price=value+1;row.low_price=value-1
 

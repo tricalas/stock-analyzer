@@ -1,6 +1,9 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  async redirects() {
+    return [{ source: '/stocks/dashboard', destination: '/stocks', permanent: true }];
+  },
   async rewrites() {
     const upstream = process.env.LOCAL_API_PROXY_URL;
     if (!upstream) return [];

@@ -48,8 +48,8 @@ export default function BacktestPage() {
       const body=await r.json();if(!r.ok)throw new Error(typeof body.detail==='string'?body.detail:'입력값을 확인해주세요.');setResult(body);
     } catch(err){setError(err instanceof Error?err.message:'계산 실패');}finally{setBusy(false);}
   }
-  return <AppLayout><div className="space-y-6">
-    <header><h1 className="space-page-title">시그널 백테스트</h1><p className="text-sm text-muted-foreground mt-2">수정주가로 과거 신호를 순서대로 계산하고, 다음 거래일 시가에 수수료·슬리피지를 적용합니다.</p></header>
+  return <AppLayout market="US"><div className="space-y-6">
+    <header><h1 className="space-page-title">미국 시그널 백테스트</h1><p className="text-sm text-muted-foreground mt-2">수정주가로 과거 신호를 순서대로 계산하고, 다음 거래일 시가에 수수료·슬리피지를 적용합니다.</p></header>
     <form onSubmit={run} className="space-panel p-4 space-y-4">
       <label className="block text-sm font-medium">미국 종목 검색<Input value={search} onChange={e=>setSearch(e.target.value)} placeholder="AAPL, 애플 등 2자 이상"/></label>
       {choices.data && search.length>=2 && <div className="flex flex-wrap gap-2">{choices.data.stocks.map(stock=><Button type="button" variant="outline" key={stock.id} onClick={()=>{setSelected(stock);setSearch('');setResult(null);}}>{stock.symbol} · {stock.name}</Button>)}</div>}

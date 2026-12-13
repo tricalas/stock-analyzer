@@ -22,7 +22,7 @@ function MenuGroup({ label, links }: { label: string; links: MenuLink[] }) {
       <SidebarGroupLabel>{label}</SidebarGroupLabel>
       <SidebarMenu>
         {links.map(({ title, href, icon: Icon, badge }) => {
-          const active = pathname === href || (href === "/signals" && pathname.startsWith("/signals/"))
+          const active = pathname === href || (href === "/signals" && /^\/signals\/\d+$/.test(pathname)) || (href === "/signals/kr" && pathname.startsWith("/signals/kr/"))
           return (
             <SidebarMenuItem key={href}>
               <SidebarMenuButton asChild isActive={active} className="h-9">
@@ -47,7 +47,7 @@ export function SpaceSidebar({ adminLinks = [], tagLinks = [] }: { adminLinks?: 
   const onHome = pathname === "/"
   const { isMobile, open, setOpen, openMobile, setOpenMobile } = useSidebar()
   const [panel, setPanel] = useState(onHome ? "home" :
-    pathname === "/profile" || pathname.startsWith("/settings") ? "account" : "/stocks/dashboard")
+    pathname === "/profile" || pathname.startsWith("/settings") ? "account" : interests[0].href)
   const interest = interests.find(item => item.href === panel)
   const title = interest?.title ?? (panel === "account" ? "프로필" : "공간 홈")
 
@@ -130,8 +130,8 @@ export function SpaceSidebar({ adminLinks = [], tagLinks = [] }: { adminLinks?: 
                   ))}
                 </SidebarMenu>
               </SidebarGroup>}
-              {interest && <MenuGroup label={interest.menuLabel} links={interest.menu} />}
-              {panel === "/stocks/dashboard" && tagLinks.length > 0 && <MenuGroup label="내 태그" links={tagLinks} />}
+              {interest?.groups.map(group => <MenuGroup key={group.label} label={group.label} links={group.links} />)}
+              {panel === interests[0].href && tagLinks.length > 0 && <MenuGroup label="내 태그" links={tagLinks} />}
               {panel === "account" && isAuthenticated && <MenuGroup label={user?.nickname || "내 계정"} links={[profileLink]} />}
               {panel === "account" && adminLinks.length > 0 && <MenuGroup label="관리자 설정" links={adminLinks} />}
               {panel === "account" && !loading && !isAuthenticated && <SidebarGroup>

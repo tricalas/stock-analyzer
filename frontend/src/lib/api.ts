@@ -188,6 +188,7 @@ export interface WeeklyPick {
 }
 
 export interface WeeklyRecommendationResponse {
+  market: string;
   report: WeeklyReport | null;
   items: WeeklyPick[];
   hidden_count: number;
@@ -239,6 +240,7 @@ export interface CrawlingStatus {
 export const stockApi = {
   getStocks: async (params?: {
     market?: string;
+    ranked_only?: boolean;
     exchange?: string;
     sector?: string;
     skip?: number;
@@ -253,6 +255,7 @@ export const stockApi = {
   searchStocks: async (params: {
     q: string;
     market?: string;
+    ranked_only?: boolean;
     limit?: number;
   }): Promise<StockListResponse> => {
     const response = await api.get('/api/stocks/search', { params });
@@ -399,8 +402,8 @@ export const stockApi = {
   getMaSnapshot: async (period: 90 | 200, params: { session_date: string; mode: Ma90Mode; search: string; skip: number; limit: number }) =>
     (await api.get<Ma90SnapshotResponse>(`/api/ma${period}/snapshots`, { params })).data,
 
-  getRecommendationWeeks: async () => (await api.get<{ weeks: WeeklyReport[]; expected_week_end: string; history_preparation: { status: string; stage: string } | null }>('/api/recommendations/weeks')).data,
-  getRecommendations: async (params: { week_end?: string; search?: string }) =>
+  getRecommendationWeeks: async (market: string) => (await api.get<{ market: string; weeks: WeeklyReport[]; expected_week_end: string; history_preparation: { status: string; stage: string } | null }>('/api/recommendations/weeks', { params: { market } })).data,
+  getRecommendations: async (params: { market: string; week_end?: string; search?: string }) =>
     (await api.get<WeeklyRecommendationResponse>('/api/recommendations', { params })).data,
 
   getMa90Dates: async () => (await api.get<{ dates: MaSnapshot[]; expected_session: string }>('/api/ma90/dates')).data,

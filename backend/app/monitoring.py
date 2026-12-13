@@ -172,20 +172,22 @@ def operational_tick():
                     alert(db, f'ma{period}:snapshot', f'{period}일선 기록 생성 지연',
                           '일자별 목록을 저장하지 못했습니다. 다음 상태 점검에서 자동으로 다시 시도합니다.', True)
                     db.commit()
-            try:
-                from app.weekly_recommendations import ensure_weekly_report, schedule_pattern_history
-                schedule_pattern_history(db)
-                ensure_weekly_report(db)
-                alert(db, 'weekly:recommendations', '주간 추천 생성 지연', '', False)
-                db.commit()
-            except SnapshotBusy:
-                db.rollback()
-            except Exception:
-                db.rollback()
-                logger.exception('Weekly recommendation generation will retry next tick')
-                alert(db, 'weekly:recommendations', '주간 추천 생성 지연',
-                      '주간 목록을 저장하지 못했습니다. 다음 상태 점검에서 다시 시도합니다.', True)
-                db.commit()
+            for market in ('US', 'KR'):
+                alert_key = 'weekly:recommendations' if market == 'US' else 'weekly:recommendations:KR'
+                try:
+                    from app.weekly_recommendations import ensure_weekly_report, schedule_pattern_history
+                    schedule_pattern_history(db, market=market)
+                    ensure_weekly_report(db, market=market)
+                    alert(db, alert_key, f'{market} 주간 추천 생성 지연', '', False)
+                    db.commit()
+                except SnapshotBusy:
+                    db.rollback()
+                except Exception:
+                    db.rollback()
+                    logger.exception('Weekly recommendation generation will retry next tick')
+                    alert(db, alert_key, f'{market} 주간 추천 생성 지연',
+                          '주간 목록을 저장하지 못했습니다. 다음 상태 점검에서 다시 시도합니다.', True)
+                    db.commit()
         finally:
             if lock_connection is not None:
                 if locked:

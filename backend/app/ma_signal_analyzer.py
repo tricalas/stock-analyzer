@@ -646,7 +646,7 @@ class MASignalAnalyzer:
                 return None
 
             from app.market_clock import latest_session
-            as_of = latest_session()[0]
+            as_of = latest_session(market=stock.market)[0]
             start_date = as_of - timedelta(days=days + 90)  # MA 계산용 추가 데이터
 
             price_history = db.query(StockPriceHistory).filter(

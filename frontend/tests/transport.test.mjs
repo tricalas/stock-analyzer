@@ -39,16 +39,17 @@ test('expired authentication clears the session and redirects', async () => {
   assert.equal(state.redirected(), '/login');
 });
 
-test('expired session at the stock dashboard preserves the destination for sign-in', async () => {
+test('the retired dashboard leads to the stock list after sign-in', async () => {
   const state = browser();
   globalThis.window.location.pathname = '/stocks/dashboard';
   globalThis.fetch = async () => new Response('{}', { status: 401 });
   await apiFetch('https://example.test/api/auth/me');
-  assert.equal(state.redirected(), '/login?next=stock-dashboard');
+  assert.equal(state.redirected(), '/login');
+  assert.equal(loginDestination('stock-dashboard'), '/stocks');
 });
 
 test('home menu destinations survive PIN sign-in', () => {
-  for (const path of ['/stocks/dashboard', '/stocks', '/recommendations', '/signals', '/backtest', '/ma90', '/ma200']) {
+  for (const path of ['/stocks/kr', '/recommendations/kr', '/signals/kr', '/signals/kr/42', '/stocks', '/recommendations', '/signals', '/backtest', '/ma90', '/ma200']) {
     const next = new URL(loginPath(path), 'https://example.test').searchParams.get('next');
     assert.equal(loginDestination(next), path);
   }

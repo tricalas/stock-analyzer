@@ -14,18 +14,19 @@ TREND_STRATEGIES=('descending_trendline_breakout','approaching_breakout','pullba
 
 
 def signal_feed(db,category,skip=0,limit=30,strategy=None,signal_type=None,
-                return_filter='all',search='',days=10,sort='latest'):
+                return_filter='all',search='',days=10,sort='latest',market=None):
     strategies=MA_STRATEGIES if category=='ma' else TREND_STRATEGIES
     if strategy is not None and strategy not in strategies:
         raise HTTPException(422,'선택한 분석 종류에서 지원하지 않는 전략입니다.')
-    expected={market:latest_session(market=market)[0] for market in ('US','KR')}
+    markets = (market,) if market else ('US', 'KR')
+    expected = {region: latest_session(market=region)[0] for region in markets}
     as_of=Stock.ma_signal_as_of_date if category=='ma' else Stock.signal_as_of_date
     analyzed=Stock.ma_signal_analyzed_at if category=='ma' else Stock.signal_analyzed_at
     windows=[];fresh=[]
-    for market,session in expected.items():
-        windows.append(and_(Stock.market==market,StockSignal.signal_date>=session-timedelta(days=days-1),
+    for region,session in expected.items():
+        windows.append(and_(Stock.market==region,StockSignal.signal_date>=session-timedelta(days=days-1),
                             StockSignal.signal_date<=session))
-        fresh.append(and_(Stock.market==market,Stock.history_completed_date==session,as_of==session,
+        fresh.append(and_(Stock.market==region,Stock.history_completed_date==session,as_of==session,
                           analyzed>=Stock.history_updated_at,
                           StockSignal.analyzed_at>=Stock.history_updated_at,
                           Stock.history_records_count >= (90 if category=='ma' else 60),
@@ -34,6 +35,7 @@ def signal_feed(db,category,skip=0,limit=30,strategy=None,signal_type=None,
         StockSignal.is_active==True,Stock.is_active==True,
         ~Stock.recovery_issue.has(status='reviewed'),
         StockSignal.strategy_name.in_(strategies),or_(*windows))
+    if market:query=query.filter(Stock.collection_rank.isnot(None))
     if strategy:query=query.filter(StockSignal.strategy_name==strategy)
     if signal_type:query=query.filter(StockSignal.signal_type==signal_type)
     if search.strip():

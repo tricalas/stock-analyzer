@@ -56,10 +56,10 @@ export default function MaScreenerPage({ period }: { period: 90 | 200 }) {
   const failed = dates.error || error;
   const handleChanged = () => { queryClient.invalidateQueries({ queryKey: ['stocks'] }); };
   return (
-    <AppLayout>
+    <AppLayout market="US">
       <div className="space-y-6">
         <div className="space-y-1">
-          <h1 className="space-page-title">{period === 200 ? '200/90' : '90'}일선 스크리너</h1>
+          <h1 className="space-page-title">미국 {period === 200 ? '200/90' : '90'}일선 스크리너</h1>
           <p className="text-sm text-muted-foreground">미국 주식 · {period === 200 ? '기준일 종가가 200일선과 90일선 각각 ±2% 이내인 종목 (두 조건 동시 충족)' : '기준일 종가가 90거래일 이동평균선 ±2% 이내인 종목'}</p>
           <p className="text-sm text-muted-foreground">매 거래일 장 마감 후 수집이 끝나면 기록합니다. {period === 200 ? '주간 신규는 일주일 전에는 두 조건을 함께 충족하지 않았지만 기준일에는 둘 다 충족하는 종목입니다.' : '주간 신규는 일주일 전에는 조건 밖이었지만 기준일에는 충족하는 종목입니다.'}</p>
         </div>

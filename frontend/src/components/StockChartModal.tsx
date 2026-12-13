@@ -3,6 +3,7 @@
 import FreshnessDetails from './FreshnessDetails';
 import React, { useState, useEffect } from 'react';
 import { TrendingUp, Calendar, Loader2 } from 'lucide-react';
+import { marketMoney } from '@/lib/market';
 import { Stock, stockApi } from '@/lib/api';
 import { useTimezone } from '@/hooks/useTimezone';
 import { Button } from '@/components/ui/button';
@@ -105,7 +106,7 @@ const StockChartModal: React.FC<StockChartModalProps> = ({ stock, isOpen, onClos
   };
 
   const formatPrice = (price: number) => {
-    return '$' + price.toLocaleString();
+    return marketMoney(price, stock?.market || 'US');
   };
 
   const formatVolume = (volume: number) => {

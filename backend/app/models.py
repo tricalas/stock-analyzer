@@ -275,8 +275,7 @@ class WeeklyRecommendationItem(Base):
     )
 
 
-class WeeklyPatternReport(Base):
-    __tablename__ = 'weekly_pattern_reports'
+class _WeeklyPatternReportFields:
     week_end = Column(Date, primary_key=True)
     week_start = Column(Date, nullable=False)
     published_at = Column(DateTime, nullable=False, default=datetime.utcnow)
@@ -296,10 +295,16 @@ class WeeklyPatternReport(Base):
     parameters_json = Column(Text, nullable=False)
 
 
-class WeeklyPatternItem(Base):
-    __tablename__ = 'weekly_pattern_items'
+class WeeklyPatternReport(_WeeklyPatternReportFields, Base):
+    __tablename__ = 'weekly_pattern_reports'
+
+
+class KoreanWeeklyPatternReport(_WeeklyPatternReportFields, Base):
+    __tablename__ = 'kr_weekly_pattern_reports'
+
+
+class _WeeklyPatternItemFields:
     id = Column(Integer, primary_key=True)
-    week_end = Column(Date, ForeignKey('weekly_pattern_reports.week_end'), nullable=False, index=True)
     stock_id = Column(Integer, nullable=False)
     rank = Column(Integer, nullable=False)
     symbol = Column(String(20), nullable=False)
@@ -316,9 +321,23 @@ class WeeklyPatternItem(Base):
     average_turnover = Column(Float, nullable=False)
     daily_volatility = Column(Float, nullable=False)
     weekly_status = Column(String(20), nullable=False)
+
+
+class WeeklyPatternItem(_WeeklyPatternItemFields, Base):
+    __tablename__ = 'weekly_pattern_items'
+    week_end = Column(Date, ForeignKey('weekly_pattern_reports.week_end'), nullable=False, index=True)
     __table_args__ = (
         UniqueConstraint('week_end', 'stock_id', name='uq_weekly_pattern_stock'),
         UniqueConstraint('week_end', 'rank', name='uq_weekly_pattern_rank'),
+    )
+
+
+class KoreanWeeklyPatternItem(_WeeklyPatternItemFields, Base):
+    __tablename__ = 'kr_weekly_pattern_items'
+    week_end = Column(Date, ForeignKey('kr_weekly_pattern_reports.week_end'), nullable=False, index=True)
+    __table_args__ = (
+        UniqueConstraint('week_end', 'stock_id', name='uq_kr_weekly_pattern_stock'),
+        UniqueConstraint('week_end', 'rank', name='uq_kr_weekly_pattern_rank'),
     )
 
 

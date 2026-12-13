@@ -179,7 +179,7 @@ class DatedMa90(fixtures.Regressions):
             upgrade_database(target);upgrade_database(target)
             self.assertIn('ma90_snapshot_items',inspect(target).get_table_names())
             with target.connect() as connection:
-                self.assertEqual(connection.execute(text('select version_num from alembic_version')).scalar(),'0010_ranked_collection')
+                self.assertEqual(connection.execute(text('select version_num from alembic_version')).scalar(),'0011_kr_weekly_patterns')
             target.dispose()
 
 # Reuse the isolated database fixture, without rediscovering its original tests.

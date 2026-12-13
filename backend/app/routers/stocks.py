@@ -23,6 +23,7 @@ router = APIRouter(dependencies=[Depends(get_current_user)])
 @router.get("/api/stocks/search", response_model=schemas.StockListResponse)
 def search_stocks(
     q: str = Query(..., min_length=1, description="Search query (name or symbol)"),
+    ranked_only: bool = False,
     market: Optional[str] = Query(None, description="Filter by market (KR, US)"),
     limit: int = Query(10, ge=1, le=50),
     db: Session = Depends(get_db),
@@ -37,6 +38,7 @@ def search_stocks(
         "user": user_token,
         "q": q.lower(),
         "market": market,
+        "ranked_only": ranked_only,
         "limit": limit
     }
     cache_key = hashlib.md5(orjson.dumps(cache_key_data, option=orjson.OPT_SORT_KEYS)).hexdigest()
@@ -51,6 +53,8 @@ def search_stocks(
 
     # 검색 쿼리 구성
     query = db.query(Stock).filter(Stock.is_active == True)
+    if ranked_only:
+        query = query.filter(Stock.collection_rank.isnot(None))
 
     # '제외', '에러', '삭제' 태그가 있는 종목 제외 (사용자별)
     if current_user:
@@ -418,6 +422,7 @@ def get_stocks_without_history(
 
 @router.get("/api/stocks", response_model=schemas.StockListResponse)
 def get_stocks(
+    ranked_only: bool = False,
     market: Optional[str] = Query(None, description="Filter by market (KR, US)"),
     exchange: Optional[str] = Query(None, description="Filter by exchange"),
     sector: Optional[str] = Query(None, description="Filter by sector"),
@@ -436,6 +441,7 @@ def get_stocks(
         "freshness_epoch": cache_epoch(),
         "user": user_token,
         "market": market,
+        "ranked_only": ranked_only,
         "exchange": exchange,
         "sector": sector,
         "exclude_etf": exclude_etf,
@@ -456,6 +462,8 @@ def get_stocks(
     logger.info(f"⏳ Cache MISS for {user_token[:8]}... {market=} {skip=}")
 
     query = db.query(Stock).filter(Stock.is_active == True)
+    if ranked_only:
+        query = query.filter(Stock.collection_rank.isnot(None))
 
     # '제외', '에러', '삭제' 태그가 있는 종목 제외 (사용자별)
     if current_user:

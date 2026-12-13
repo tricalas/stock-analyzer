@@ -1,5 +1,6 @@
 'use client';
 
+import { marketCap, marketName, marketMoney } from '@/lib/market';
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { stockApi, Stock, Tag } from '@/lib/api';
 import { Search, X, TrendingUp, TrendingDown, Star, ThumbsDown, ShoppingCart, ThumbsUp, Eye, AlertCircle, Trash2, BarChart3, Loader2 } from 'lucide-react';
@@ -14,6 +15,7 @@ import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 
 interface SearchBarProps {
+  market?: 'US' | 'KR';
   onStockSelect?: (stock: Stock) => void;
 }
 
@@ -31,12 +33,6 @@ const getChangeColor = (changePercent?: number) => {
   return 'text-muted-foreground';
 };
 
-const formatMarketCap = (num?: number) => {
-  if (!num) return '';
-  if (num >= 1e12) return `${(num / 1e12).toFixed(0)}조`;
-  if (num >= 1e8) return `${(num / 1e8).toFixed(0)}억`;
-  return '';
-};
 
 const getTagColorClass = (color?: string, isActive?: boolean) => {
   if (!isActive) {
@@ -62,7 +58,7 @@ const getTagIcon = (iconName?: string) => {
 
 const escapeRegex = (str: string) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-const SearchBar = React.memo<SearchBarProps>(({ onStockSelect }) => {
+const SearchBar = React.memo<SearchBarProps>(({ onStockSelect, market }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<Stock[]>([]);
   const [isSearching, setIsSearching] = useState(false);
@@ -111,7 +107,7 @@ const SearchBar = React.memo<SearchBarProps>(({ onStockSelect }) => {
     setIsSearching(true);
     try {
       const response = await stockApi.searchStocks({
-        q: trimmedQuery,
+        q: trimmedQuery, market, ranked_only: !!market,
         limit: 10,
       });
       setSearchResults(response.stocks);
@@ -160,7 +156,7 @@ const SearchBar = React.memo<SearchBarProps>(({ onStockSelect }) => {
         clearTimeout(debounceTimerRef.current);
       }
     };
-  }, [searchQuery]);
+  }, [searchQuery, market]);
 
   // 키보드 네비게이션
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -308,7 +304,7 @@ const SearchBar = React.memo<SearchBarProps>(({ onStockSelect }) => {
         )
       );
     };
-  }, [searchQuery]);
+  }, [searchQuery, market]);
 
   return (
     <div ref={searchRef} className="relative w-full max-w-2xl">
@@ -385,11 +381,11 @@ const SearchBar = React.memo<SearchBarProps>(({ onStockSelect }) => {
                     {/* 거래소 & 시가총액 */}
                     <div className="flex items-center gap-2 text-xs text-muted-foreground mb-2">
                       <Badge variant="secondary" className="font-medium">
-                        {stock.exchange || stock.market}
+                        {marketName(stock.market)} · {stock.exchange || stock.market}
                       </Badge>
                       {stock.market_cap && (
                         <span className="font-mono">
-                          시총 {formatMarketCap(stock.market_cap)}
+                          시총 {marketCap(stock.market_cap, stock.market)}
                         </span>
                       )}
                       {stock.sector && (
@@ -430,7 +426,7 @@ const SearchBar = React.memo<SearchBarProps>(({ onStockSelect }) => {
                   <div className="flex flex-col items-end ml-4 flex-shrink-0">
                     {stock.current_price && (
                       <span className="font-mono font-semibold text-foreground">
-                        ${stock.current_price.toLocaleString()}
+                        {marketMoney(stock.current_price, stock.market)}
                       </span>
                     )}
                     {stock.change_percent !== undefined && (
