@@ -14,10 +14,11 @@ def number(value):
     return float(str(value).replace(',', ''))
 
 
-def exchange_rows(session, exchange, parse_us):
+def exchange_rows(session, exchange, parse_us, limit=None, excluded=()):
     domestic = exchange in ('KOSPI', 'KOSDAQ')
     url = (f'https://m.stock.naver.com/api/stocks/marketValue/{exchange}' if domestic else
            f'https://api.stock.naver.com/stock/exchange/{exchange}/marketValue')
+    candidates = set()
     for page in count(1):
         response = session.get(url, params={'page': page, 'pageSize': 100}, timeout=15)
         response.raise_for_status()
@@ -25,9 +26,18 @@ def exchange_rows(session, exchange, parse_us):
         rows = data['stocks']
         if len(rows) < min(100, data['totalCount'] - (page - 1) * 100):
             raise ValueError(f'Incomplete market-cap page for {exchange}')
+        # Read one extra ranked page after reaching the quota. Adjacent pages
+        # can overlap or change order between provider cache refreshes.
+        boundary_page = limit is not None and len(candidates) >= limit
         for row in rows:
+            if row.get('tradableStatus') == 'halt' or (row.get('tradeStopType') or {}).get('name') == 'HALTED':
+                continue
             if row.get('stockEndType') != 'stock' or number(row['marketValue']) <= 0:
                 continue
+            symbol = row.get('itemCode' if domestic else 'symbolCode')
+            if not symbol or symbol in excluded:
+                continue
+            candidates.add(symbol)
             if domestic:
                 price = number(row['closePrice'])
                 change = number(row['compareToPreviousClosePrice'])
@@ -40,7 +50,7 @@ def exchange_rows(session, exchange, parse_us):
                 if not stock:
                     raise ValueError(f'Invalid stock record for {exchange}')
                 yield stock
-        if page * 100 >= data['totalCount']:
+        if boundary_page or page * 100 >= data['totalCount']:
             break
 
 
@@ -60,11 +70,11 @@ def select_listings(rows, limit, excluded):
 def ranked_quotes(market, excluded, parse_us):
     with requests.Session() as session:
         if market == 'US':
-            feeds = [exchange_rows(session, exchange, parse_us) for exchange in US_EXCHANGES]
+            feeds = [exchange_rows(session, exchange, parse_us, LIMITS['US'], excluded) for exchange in US_EXCHANGES]
             # Exchange pages may overlap or arrive slightly out of cap order.
             merged = chain.from_iterable(feeds)
             return [select_listings(merged, LIMITS['US'], excluded)]
         if market == 'KR':
-            return [select_listings(exchange_rows(session, exchange, parse_us), LIMITS[exchange], excluded)
+            return [select_listings(exchange_rows(session, exchange, parse_us, LIMITS[exchange], excluded), LIMITS[exchange], excluded)
                     for exchange in ('KOSPI', 'KOSDAQ')]
         raise ValueError(f'Unknown market: {market}')

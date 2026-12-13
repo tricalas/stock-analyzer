@@ -1,10 +1,10 @@
 from datetime import date, timedelta
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 import test_regressions as fixtures
 from app.models import PipelineItem, Stock
 from app.crawlers.crawler_manager import CrawlerManager
-from app.crawlers.ranked_listings import select_listings, LIMITS
+from app.crawlers.ranked_listings import exchange_rows, select_listings, LIMITS
 from app.workflow import create_run, _add_items, daily_run_key
 
 
@@ -19,6 +19,24 @@ class RankedCollection(unittest.TestCase):
         self.assertEqual([s['symbol'] for s in select_listings(quotes, 3, {'X'})], ['C', 'A', 'B'])
         with self.assertRaises(ValueError):
             select_listings(quotes, 4, {'X'})
+
+    def test_exchange_pages_stop_after_enough_tradable_candidates(self):
+        session = Mock()
+        def get_page(url, params, timeout):
+            first = (params['page'] - 1) * 100
+            rows = [dict(symbolCode=str(i), stockEndType='stock', marketValue=1000-i)
+                    for i in range(first, first+100)]
+            if first == 0:
+                rows[0]['tradableStatus'] = 'halt'
+                rows[1]['tradeStopType'] = {'name': 'HALTED'}
+                rows[2]['stockEndType'] = 'etf'
+            return Mock(json=lambda: {'stocks': rows, 'totalCount': 500})
+
+        session.get.side_effect = get_page
+        quotes = list(exchange_rows(session, 'NYSE', lambda row, _: row, 100, {'3'}))
+        self.assertEqual([call.kwargs['params']['page'] for call in session.get.call_args_list], [1, 2, 3])
+        self.assertEqual(quotes[0]['symbolCode'], '4')
+        self.assertEqual(quotes[-1]['symbolCode'], '299')
 
     def test_replace_only_completed_market_rankings_preserving_old_rows(self):
         def quote(symbol, exchange):
