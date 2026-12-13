@@ -1,6 +1,4 @@
 .banner {
-  --paper: #f6f2ea;
-  --ink: #2d262b;
   --accent: #81505a;
   --line: #93676c70;
   --halo: #f4bd9e88;
@@ -11,15 +9,10 @@
   display: flex;
   align-items: center;
   margin-top: 1.5rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-xl);
-  background: radial-gradient(ellipse at 83% 60%, var(--halo), transparent 58%), var(--paper);
-  color: var(--ink);
+  color: var(--foreground);
 }
 
 :global(.dark) .banner {
-  --paper: #201e26;
-  --ink: #faf0e2;
   --accent: #e8b5ad;
   --line: #e4b6ad66;
   --halo: #904c5755;
@@ -28,7 +21,7 @@
 .title {
   position: relative;
   z-index: 1;
-  margin: clamp(2.75rem, 6cqw, 5rem) 0 clamp(2.75rem, 6cqw, 5rem) 6%;
+  margin-block: clamp(2.75rem, 6cqw, 5rem);
   font-size: clamp(3.2rem, 8.4cqw, 6.5rem);
   line-height: .94;
   font-weight: 550;
@@ -47,14 +40,16 @@
   position: absolute;
   inset: 0 0 0 43%;
   overflow: hidden;
-  background: radial-gradient(circle, var(--line) .8px, transparent 1px) 0 0 / 12px 12px;
-  mask-image: linear-gradient(90deg, transparent, black 15%);
+  background:
+    radial-gradient(circle, var(--line) .8px, transparent 1px) 0 0 / 12px 12px,
+    radial-gradient(ellipse at center, var(--halo), transparent 68%);
+  mask-image: radial-gradient(ellipse 50% 50% at center, black 50%, transparent 100%);
   pointer-events: none;
 }
 
 .system {
   position: absolute;
-  left: 58%;
+  left: 50%;
   top: 50%;
   width: clamp(14rem, 51cqw, 39rem);
   aspect-ratio: 1;
@@ -120,11 +115,11 @@
   height: 2.25rem;
   border: 1px solid var(--line);
   border-radius: 50%;
-  background: var(--paper);
+  background: var(--background);
   cursor: pointer;
 }
 
-.control:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.control:focus-visible { outline: 2px solid var(--foreground); outline-offset: 2px; }
 .banner[data-paused="true"] .orbit { animation-play-state: paused; }
 
 @keyframes circle { to { transform: rotate(1turn); } }
