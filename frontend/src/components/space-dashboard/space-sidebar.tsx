@@ -115,6 +115,9 @@ export function SpaceSidebar({ adminLinks = [], tagLinks = [] }: { adminLinks?: 
 
           <Sidebar collapsible="none" role="navigation" aria-label={panel === "account" ? "계정 메뉴" : `${title} 메뉴`}
             className="min-w-0 flex-1 group-data-[collapsible=icon]:hidden">
+            <SidebarHeader className="h-[3.25rem] shrink-0 justify-center pr-6 pl-4">
+              <h2 className="truncate text-base font-semibold">{title}</h2>
+            </SidebarHeader>
             <SidebarContent>
               {panel === "home" && <SidebarGroup>
                 <SidebarMenu>
