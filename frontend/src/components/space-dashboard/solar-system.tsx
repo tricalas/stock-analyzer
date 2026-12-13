@@ -5,10 +5,10 @@ import styles from "./space-banner.module.css"
 
 const turn = Math.PI * 2
 const orbits = [
-  { radius: 75, size: 7, phase: 2.8, period: 17, colors: ["#b65735", "#ffd79f"], bands: 4 },
-  { radius: 128, size: 14, phase: 4, period: 27, colors: ["#267687", "#c1f3df"], bands: 9 },
-  { radius: 184, size: 18, phase: .42, period: 39, colors: ["#be805a", "#ffe2ad"], bands: 14 },
-  { radius: 238, size: 10, phase: 3.03, period: 55, colors: ["#665f9a", "#e0d3ef"], bands: 7 },
+  { radius: 75, size: 7, phase: 2.8, period: 17, spinPeriod: 6, colors: ["#b65735", "#ffd79f"], bands: 4 },
+  { radius: 128, size: 14, phase: 4, period: 27, spinPeriod: 9, colors: ["#267687", "#c1f3df"], bands: 9 },
+  { radius: 184, size: 18, phase: .42, period: 39, spinPeriod: 7, colors: ["#be805a", "#ffe2ad"], bands: 14 },
+  { radius: 238, size: 10, phase: 3.03, period: 55, spinPeriod: 12, colors: ["#665f9a", "#e0d3ef"], bands: 7 },
 ]
 
 function solarTexture() {
@@ -68,7 +68,7 @@ function drawSun(ctx: CanvasRenderingContext2D, texture: HTMLCanvasElement, time
   ctx.restore()
 }
 
-function drawPlanet(ctx: CanvasRenderingContext2D, orbit: typeof orbits[number], x: number, y: number, depth: number, ringed: boolean) {
+function drawPlanet(ctx: CanvasRenderingContext2D, orbit: typeof orbits[number], x: number, y: number, depth: number, ringed: boolean, time: number) {
   ctx.save()
   ctx.translate(x, y)
   const radius = orbit.size * (1 + depth * .11)
@@ -91,15 +91,41 @@ function drawPlanet(ctx: CanvasRenderingContext2D, orbit: typeof orbits[number],
   ctx.fillRect(-1, -1, 2, 2)
   ctx.save()
   ctx.rotate(-.24)
+  const spin = orbit.phase + turn * time / orbit.spinPeriod
   ctx.strokeStyle = orbit.colors[1]
   for (let i = 0; i < orbit.bands; i++) {
-    const v = -1 + 2 * i / orbit.bands
-    ctx.globalAlpha = .24 + .24 * Math.sin(i * 2.4) ** 2
-    ctx.lineWidth = .03 + .08 * Math.cos(i * 1.8) ** 2
+    const latitude = Math.PI * ((i + .5) / orbit.bands - .5)
+    ctx.globalAlpha = .32 + .26 * Math.sin(i * 2.4) ** 2
+    ctx.lineWidth = .04 + .08 * Math.cos(i * 1.8) ** 2
     ctx.beginPath()
-    ctx.moveTo(-1.1, v)
-    ctx.bezierCurveTo(-.45, v + .24, .3, v - .05, 1.1, v + .1)
+    for (let j = 0; j <= 24; j++) {
+      const longitude = Math.PI * (j / 24 - .5)
+      const surfaceLongitude = longitude - spin
+      const band = latitude + .075 * Math.sin(2 * surfaceLongitude + i) + .04 * Math.sin(3 * surfaceLongitude - i)
+      const px = Math.cos(band) * Math.sin(longitude)
+      const py = Math.sin(band)
+      if (j === 0) ctx.moveTo(px, py)
+      else ctx.lineTo(px, py)
+    }
     ctx.stroke()
+  }
+  // Oval storms narrow at the limb and disappear on the far hemisphere.
+  for (let i = 0; i < 3; i++) {
+    const longitude = spin + turn * i / 3
+    const facing = Math.cos(longitude)
+    if (facing <= 0) continue
+    const latitude = (i - 1) * .38
+    const px = Math.cos(latitude) * Math.sin(longitude)
+    const py = Math.sin(latitude)
+    ctx.globalAlpha = .85 * Math.min(1, facing * 4)
+    ctx.fillStyle = orbit.colors[1]
+    ctx.beginPath()
+    ctx.ellipse(px, py, .23 * facing, .1, 0, 0, turn)
+    ctx.fill()
+    ctx.fillStyle = orbit.colors[0]
+    ctx.beginPath()
+    ctx.ellipse(px, py, .13 * facing, .052, 0, 0, turn)
+    ctx.fill()
   }
   ctx.restore()
   const direction = Math.atan2(-y, -x)
@@ -139,7 +165,7 @@ function paint(ctx: CanvasRenderingContext2D, sun: HTMLCanvasElement, time: numb
     return { orbit, x: u * Math.cos(tilt) - v * Math.sin(tilt), y: u * Math.sin(tilt) + v * Math.cos(tilt), depth: Math.sin(angle), ringed: index === 2 }
   }).sort((a, b) => a.depth - b.depth)
 
-  const renderPlanet = (p: typeof planets[number]) => drawPlanet(ctx, p.orbit, p.x, p.y, p.depth, p.ringed)
+  const renderPlanet = (p: typeof planets[number]) => drawPlanet(ctx, p.orbit, p.x, p.y, p.depth, p.ringed, time)
   planets.filter(p => p.depth < 0).forEach(renderPlanet)
   drawSun(ctx, sun, time)
   planets.filter(p => p.depth >= 0).forEach(renderPlanet)
