@@ -52,7 +52,7 @@ def seed_issues(db):
     rows = db.query(Stock.id, HistoryCollectionLog.error_message).outerjoin(
         latest, latest.c.stock_id == Stock.id).outerjoin(HistoryCollectionLog, HistoryCollectionLog.id == latest.c.id).outerjoin(
         RecoveryIssue, RecoveryIssue.stock_id == Stock.id).filter(
-        Stock.market == 'US', Stock.is_active == True, Stock.history_precision_version < 1,
+        Stock.collection_rank != None, Stock.is_active == True, Stock.history_precision_version < 1,
         ~Stock.recovery_issue.has(RecoveryIssue.status == 'reviewed'),
         RecoveryIssue.stock_id == None).all()
     for stock_id, error in rows:
@@ -61,7 +61,7 @@ def seed_issues(db):
 
 
 def _add_items(db, run, stock_ids=None):
-    query = db.query(Stock.id).filter(Stock.market == 'US', Stock.is_active == True,
+    query = db.query(Stock.id).filter(Stock.market == run.market, Stock.is_active == True, Stock.collection_rank != None,
         ~Stock.recovery_issue.has(RecoveryIssue.status == 'reviewed'))
     if stock_ids is not None:
         query = query.filter(Stock.id.in_(stock_ids))
@@ -73,16 +73,16 @@ def _add_items(db, run, stock_ids=None):
         db.add(PipelineItem(run_id=run.id, stock_id=stock_id))
 
 
-def create_run(db, scope='all', days=180, daily_key=None, stock_ids=None, refresh_days=0):
+def create_run(db, scope='all', days=180, daily_key=None, stock_ids=None, refresh_days=0, market='US'):
     if daily_key:
         existing = db.query(PipelineRun).filter_by(daily_key=daily_key).first()
         if existing:
             return existing
-    active = db.query(PipelineRun).filter_by(active_key='US').first()
+    active = db.query(PipelineRun).filter_by(active_key=market).first()
     if active:
         return active
-    run = PipelineRun(id=str(uuid.uuid4()), active_key='US', daily_key=daily_key,
-                      scope=scope, days=days, refresh_days=refresh_days, session_date=latest_session()[0],
+    run = PipelineRun(id=str(uuid.uuid4()), market=market, active_key=market, daily_key=daily_key,
+                      scope=scope, days=days, refresh_days=refresh_days, session_date=latest_session(market=market)[0],
                       stage='history' if scope == 'retry' else 'quotes')
     db.add(run)
     try:
@@ -95,7 +95,7 @@ def create_run(db, scope='all', days=180, daily_key=None, stock_ids=None, refres
         db.commit()
     except IntegrityError:
         db.rollback()
-        run = db.query(PipelineRun).filter_by(active_key='US').first()
+        run = db.query(PipelineRun).filter_by(active_key=market).first()
         if run is None and daily_key:
             run = db.query(PipelineRun).filter_by(daily_key=daily_key).first()
         if run is None:
@@ -103,20 +103,25 @@ def create_run(db, scope='all', days=180, daily_key=None, stock_ids=None, refres
     return run
 
 
-def schedule_recovery(db, now=None):
+def daily_run_key(market, session):
+    prefix = 'daily:' if market == 'US' else 'daily:KR:'
+    return prefix + session.isoformat()
+
+
+def schedule_recovery(db, now=None, market='US'):
     """At most three durable recovery rounds per session, with increasing delays.
 
     Empty provider responses get one extra attempt; unsafe/incomplete historical
     replacements remain in the review queue. Daily collection still tries them.
     """
     now = now or datetime.utcnow()
-    session = latest_session(now)[0]
-    if db.query(PipelineRun).filter_by(active_key='US').first():
+    session = latest_session(now, market=market)[0]
+    if db.query(PipelineRun).filter_by(active_key=market).first():
         return None
-    daily = db.query(PipelineRun).filter_by(daily_key='daily:'+session.isoformat()).first()
+    daily = db.query(PipelineRun).filter_by(daily_key=daily_run_key(market, session)).first()
     if daily is None or daily.status != 'partial' or daily.completed_at is None:
         return None
-    prefix = 'recovery:'+session.isoformat()+':'
+    prefix = ('recovery:' if market == 'US' else 'recovery:KR:') + session.isoformat() + ':'
     previous = db.query(PipelineRun).filter(PipelineRun.daily_key.like(prefix+'%')).order_by(PipelineRun.created_at).all()
     round_number = len(previous)
     if round_number >= 3:
@@ -126,14 +131,14 @@ def schedule_recovery(db, now=None):
         return None
     stock_ids = []
     for issue, stock in db.query(RecoveryIssue, Stock).join(Stock, Stock.id == RecoveryIssue.stock_id).filter(
-            RecoveryIssue.status == 'open', Stock.market == 'US', Stock.is_active == True).all():
+            RecoveryIssue.status == 'open', Stock.market == market, Stock.collection_rank != None, Stock.is_active == True).all():
         reason = classify_error(issue.message or '')
         if reason in ('token_error','temporary_error','stale_history') or (round_number == 0 and reason == 'provider_unavailable'):
             stock_ids.append(stock.id)
     if not stock_ids:
         return None
     return create_run(db, scope='retry', days=max(180,daily.days),
-                      daily_key=prefix+str(round_number+1), stock_ids=stock_ids)
+                      daily_key=prefix+str(round_number+1), stock_ids=stock_ids, market=market)
 
 
 def dispatch_run(run_id):
@@ -199,7 +204,7 @@ def _collect(db, run, item, stock):
     if latest is None or latest < run.session_date:
         raise RuntimeError(f'Stale history: last session {latest}, expected {run.session_date}')
     from app.market_clock import calendar
-    close = calendar().session_close(str(run.session_date)).to_pydatetime().replace(tzinfo=None)
+    close = calendar(stock.market).session_close(str(run.session_date)).to_pydatetime().replace(tzinfo=None)
     evidence = db.query(StockPriceHistory.updated_at).filter(
         StockPriceHistory.stock_id == stock.id, StockPriceHistory.date == run.session_date).scalar()
     if evidence is None or evidence < close:
@@ -231,9 +236,13 @@ def execute_unit(run_id):
         try:
             if run.stage == 'quotes':
                 from app.crawlers.crawler_manager import CrawlerManager
-                result = CrawlerManager().update_stock_list('US')
+                run.quote_attempts += 1
+                db.commit()
+                result = CrawlerManager().update_stock_list(run.market)
                 if result.get('success', 0) == 0:
                     raise RuntimeError('현재가 갱신에 실패해 다음 단계를 중단했습니다.')
+                run.next_attempt_at = None
+                run.error_message = None
                 _add_items(db, run)
                 run.stage = 'history'
             else:
@@ -262,7 +271,7 @@ def execute_unit(run_id):
                     try:
                         if getattr(item, attempts_key) > 3:
                             raise RuntimeError('Worker repeatedly stopped while processing this stock')
-                        if stock is None or not stock.is_active or stock.collection_paused:
+                        if stock is None or not stock.is_active or stock.collection_paused or stock.collection_rank is None:
                             status = 'skipped'
                         elif stage == 'history':
                             status = _collect(db, run, item, stock)
@@ -316,6 +325,13 @@ def execute_unit(run_id):
         except Exception as error:
             db.rollback()
             run = db.get(PipelineRun, run_id)
+            if run.stage == 'quotes' and run.daily_key and run.quote_attempts < 4 and not run.cancel_requested:
+                run.next_attempt_at = datetime.utcnow() + timedelta(minutes=2 ** run.quote_attempts)
+                run.lease_until = run.lease_token = None
+                run.error_message = str(error)[:1000]
+                sync_progress(db, run)
+                db.commit()
+                return
             run.status = 'failed'
             run.error_message = str(error)[:1000]
             run.lease_until = None

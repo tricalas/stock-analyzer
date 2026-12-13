@@ -165,7 +165,7 @@ class WeeklyRecommendations(fixtures.Regressions):
     def test_no_signals_no_padding_and_global_liquidity_order(self):
         prices,_=self.ready()
         for index in range(2,13):
-            stock=Stock(symbol=f'L{index:02}',name=f'Liquid {index}',market='US',history_precision_version=1,history_records_count=451,history_lookback_days=730,is_active=True)
+            stock=Stock(symbol=f'L{index:02}',name=f'Liquid {index}',market='US',collection_rank=index+2,history_precision_version=1,history_records_count=451,history_lookback_days=730,is_active=True)
             self.db.add(stock);self.db.flush()
             self.db.add_all([StockPriceHistory(stock_id=stock.id,date=r.date,open_price=r.open_price,high_price=r.high_price,low_price=r.low_price,close_price=r.close_price,volume=1000*index,updated_at=r.updated_at) for r in prices.values()])
         self.db.commit();report=self.publish();items=self.get()['items']

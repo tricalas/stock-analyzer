@@ -2,12 +2,12 @@
 from datetime import datetime, timedelta
 import logging
 import httpx
-from sqlalchemy import func, or_, text
+from sqlalchemy import or_, text
 from app.config import settings
 from app.database import SessionLocal
-from app.models import ServiceCheck, OperationalAlert, PipelineRun, RecoveryIssue, Stock, StockPriceHistory
+from app.models import ServiceCheck, OperationalAlert, PipelineRun, RecoveryIssue, Stock
 from app.market_clock import latest_session
-from app.workflow import create_run, dispatch_run, seed_issues, schedule_recovery
+from app.workflow import create_run, dispatch_run, seed_issues, schedule_recovery, daily_run_key
 
 logger = logging.getLogger(__name__)
 
@@ -78,18 +78,24 @@ def probes():
 
 def evaluate_data(db, now=None):
     now = now or datetime.utcnow()
-    session, close = latest_session(now)
-    latest = db.query(StockPriceHistory.stock_id, func.max(StockPriceHistory.date).label('date')).group_by(StockPriceHistory.stock_id).subquery()
-    stale = db.query(Stock).outerjoin(latest, latest.c.stock_id == Stock.id).filter(
-        Stock.market == 'US', Stock.is_active == True, Stock.history_precision_version >= 1,
-        ~Stock.recovery_issue.has(status='reviewed'),
-        or_(Stock.history_completed_date == None, Stock.history_completed_date < session)).count()
-    due = now >= close+timedelta(minutes=settings.DATA_DELAY_MINUTES)
-    alert(db, 'data:stale', '가격 데이터 갱신 지연', f'{session} 기준 {stale}개 종목의 가격이 늦게 수집되고 있습니다.', due and stale > 0)
-    pending = db.query(RecoveryIssue).filter_by(status='open').count()
+    session, _ = latest_session(now)
+    stale = 0
+    for market in ('US', 'KR'):
+        expected, market_close = latest_session(now, market=market)
+        count = db.query(Stock.id).filter(
+            Stock.market == market, Stock.is_active == True, Stock.collection_rank != None,
+            ~Stock.recovery_issue.has(status='reviewed'),
+            or_(Stock.history_completed_date == None, Stock.history_completed_date < expected)).count()
+        stale += count
+        key = 'data:stale' if market == 'US' else 'data:stale:KR'
+        due = now >= market_close + timedelta(minutes=settings.DATA_DELAY_MINUTES)
+        alert(db, key, f'{market} 가격 데이터 갱신 지연', f'{expected} 기준 {count}개 종목의 가격이 늦게 수집되고 있습니다.', due and count > 0)
+    pending = db.query(RecoveryIssue).join(Stock, Stock.id == RecoveryIssue.stock_id).filter(
+        Stock.collection_rank != None, RecoveryIssue.status == 'open').count()
     alert(db, 'data:recovery', '수집 실패 종목 확인 필요', f'{pending}개 종목의 실패 원인을 확인하고 재시도해주세요.', pending > 0)
-    active = db.query(PipelineRun).filter(PipelineRun.active_key == 'US').first()
-    stalled = active is not None and active.updated_at < now-timedelta(minutes=3)
+    stalled = db.query(PipelineRun.id).filter(PipelineRun.active_key != None,
+        PipelineRun.updated_at < now-timedelta(minutes=3),
+        or_(PipelineRun.next_attempt_at == None, PipelineRun.next_attempt_at <= now)).first() is not None
     alert(db, 'pipeline:stalled', '수집·분석 작업 지연', '작업 응답을 기다리는 중입니다. 실행 기한이 지나면 저장된 단계부터 자동으로 이어집니다.', stalled)
     last = db.query(PipelineRun).order_by(PipelineRun.created_at.desc()).first()
     alert(db, 'pipeline:failed', '수집·분석 작업 중단', last.error_message if last else '', last is not None and last.status == 'failed', 'critical')
@@ -113,9 +119,11 @@ def operational_tick():
             check_result(db, 'Scheduler', True, '1분 간격 상태 점검·중단 작업 복구')
             seed_issues(db)
             if settings.ENABLE_AUTO_HISTORY_COLLECTION:
-                session, _ = latest_session()
-                create_run(db, daily_key='daily:'+session.isoformat(), days=max(365, settings.HISTORY_COLLECTION_DAYS))
-                schedule_recovery(db)
+                for market in ('US',):
+                    session, _ = latest_session(market=market)
+                    create_run(db, market=market, daily_key=daily_run_key(market, session),
+                               days=max(365, settings.HISTORY_COLLECTION_DAYS))
+                    schedule_recovery(db, market=market)
             from app.models import TaskProgress, StockCrawlLog
             from app.tasks import refresh_quotes_task
             quotes = db.query(TaskProgress, StockCrawlLog).join(StockCrawlLog, StockCrawlLog.task_id == TaskProgress.task_id).filter(

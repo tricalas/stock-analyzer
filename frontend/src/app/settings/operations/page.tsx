@@ -15,6 +15,7 @@ function time(value?: string | null) {
 export default function OperationsPage() {
   const { user } = useAuth();
   const client = useQueryClient();
+  const [market, setMarket] = useState<'US' | 'KR'>('US');
   const [busy, setBusy] = useState(false);
   const [reason, setReason] = useState('');
   const [reviewStatus, setReviewStatus] = useState('open');
@@ -59,13 +60,17 @@ export default function OperationsPage() {
   if (!user?.is_admin) return null;
   if (isLoading) return <p className="p-6 text-muted-foreground">운영 상태를 확인하고 있습니다…</p>;
   if (error || !data) return <div role="alert" className="rounded-xl border border-destructive p-5">운영 서버에 연결할 수 없습니다. 잠시 후 자동으로 다시 확인합니다.</div>;
-  const running = data.runs.some(r => r.status === 'running' || r.status === 'queued');
+  const marketRunning = (region: string) => data.runs.some(r => r.market === region && (r.status === 'running' || r.status === 'queued'));
+  const running = marketRunning(market);
   return <div className="space-y-6">
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div><h1 className="space-page-title flex items-center gap-2"><Activity className="h-6 w-6"/>운영 상태</h1>
         <p className="text-sm text-muted-foreground mt-2">기준 거래일 {data.session_date} · 한국 시간 표시 · 15초마다 상태 갱신</p></div>
-      <Button disabled={busy || running} onClick={() => action('/runs', { scope: 'all' })}><Play className="w-4 h-4 mr-2"/>{running ? '수집·분석 실행 중' : '전체 수집·분석'}</Button>
-      <Button variant="outline" disabled={busy || running} onClick={() => action('/runs', {scope:'all',refresh_days:7})}>최근 7일 일봉 재확인·분석</Button>
+      <select aria-label="수집 시장" value={market} onChange={e => setMarket(e.target.value === 'KR' ? 'KR' : 'US')} className="rounded-md border bg-background px-2 py-1 text-sm">
+        <option value="US">미국</option><option value="KR">한국</option>
+      </select>
+      <Button disabled={busy || running} onClick={() => action('/runs', { market, scope: 'all' })}><Play className="w-4 h-4 mr-2"/>{running ? '수집·분석 실행 중' : '전체 수집·분석'}</Button>
+      <Button variant="outline" disabled={busy || running} onClick={() => action('/runs', {market,scope:'all',refresh_days:7})}>최근 7일 일봉 재확인·분석</Button>
     </div>
     {data.monitoring_stale && <div role="alert" className="rounded-xl border border-destructive bg-destructive/10 p-4"><strong>상태 점검 서버의 응답이 늦습니다.</strong><p className="text-sm mt-1">마지막 점검이 3분을 넘었거나 아직 연결되지 않았습니다. 아래 상태는 최신이 아닐 수 있습니다.</p></div>}
     <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">{data.checks.map(check => <div key={check.name} className="space-panel p-4">
@@ -83,15 +88,15 @@ export default function OperationsPage() {
       <p className="text-xs text-muted-foreground">현재가 → 가격 수집·MA90 → 추세 시그널 → 이동평균 시그널 순서로 실행합니다. 중단된 단계는 이어서 처리합니다.</p>
       {!data.runs.length && <p className="text-sm text-muted-foreground">아직 실행 기록이 없습니다. 장 마감 후 자동 실행되며, 위 버튼으로 직접 시작할 수 있습니다.</p>}
       {data.runs.map(run => <div key={run.id} className="space-panel p-4 space-y-2">
-        <div className="flex flex-wrap justify-between gap-2"><strong>{statuses[run.status] || run.status} · {stages[run.stage] || run.stage}</strong><span className="text-xs text-muted-foreground">{time(run.created_at)}</span></div>
+        <div className="flex flex-wrap justify-between gap-2"><strong>{run.market === 'KR' ? '한국' : '미국'} · {statuses[run.status] || run.status} · {stages[run.stage] || run.stage}</strong><span className="text-xs text-muted-foreground">{time(run.created_at)}</span></div>
         <progress className="w-full h-2 accent-primary" max={run.progress.total_items || 1} value={run.progress.current_item || 0}/>
         <div className="flex flex-wrap justify-between gap-2 text-sm"><span>{run.progress.current_item}/{run.progress.total_items} 단계 · 완료 {run.progress.success_count}종목 · 실패 {run.progress.failed_count}종목</span>
-          {(run.status === 'failed' || run.status === 'cancelled') && <Button size="sm" variant="outline" disabled={busy || running} onClick={() => action(`/runs/${run.id}/resume`)}>이어서 실행</Button>}</div>
+          {(run.status === 'failed' || run.status === 'cancelled') && <Button size="sm" variant="outline" disabled={busy || marketRunning(run.market)} onClick={() => action(`/runs/${run.id}/resume`)}>이어서 실행</Button>}</div>
         {run.error_message && <p className="text-sm text-destructive">{run.error_message}</p>}
       </div>)}
     </section>
     <section className="space-y-3"><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-semibold">수집 실패·검토 기록 <span className="text-muted-foreground">{recovery.data?.total ?? data.recovery_count}</span></h2>
-      <Button variant="outline" disabled={busy || running || !data.recovery_count} onClick={() => action('/runs', { scope: 'retry' })}><RefreshCw className="h-4 w-4 mr-2"/>실패 종목 전체 재시도</Button></div>
+      <Button variant="outline" disabled={busy || running || !data.recovery_count} onClick={() => action('/runs', { market, scope: 'retry' })}><RefreshCw className="h-4 w-4 mr-2"/>실패 종목 전체 재시도</Button></div>
       <p className="text-xs text-muted-foreground">원래 종목코드·태그·과거 기록은 보존됩니다. 공급사 코드 변경은 확인된 값으로 수정하고 재수집해주세요.</p>
       <div className="flex flex-wrap gap-2"><Input aria-label="종목 검색" className="max-w-xs" value={search} placeholder="종목코드·이름 검색" onChange={e => {setSearch(e.target.value);setPage(0);}}/>
         <select aria-label="검토 상태" className="rounded-md border bg-background px-3 text-sm h-10" value={reviewStatus} onChange={e=>{setReviewStatus(e.target.value);setPage(0);}}><option value="open">복구 필요</option><option value="reviewed">검토 완료·수집 중단</option><option value="resolved">수집 복구 완료</option><option value="all">전체 기록</option></select>
@@ -100,7 +105,7 @@ export default function OperationsPage() {
       {recovery.data?.items.map(stock => <div key={stock.stock_id} className="space-panel p-4 space-y-2">
         <div className="flex flex-wrap justify-between gap-3"><div><strong>{stock.symbol}</strong><span className="ml-2 text-sm text-muted-foreground">{stock.name}</span><p className="text-sm mt-1">{stock.status==='reviewed'?'검토 완료·수집 중단':stock.status==='resolved'?'수집 복구 완료':'복구 필요'} · {reasons[stock.reason] || stock.reason} · 시도 {stock.attempts}회</p></div>
           <div className="flex gap-2"><Button size="sm" variant="outline" disabled={busy || running} onClick={() => {setEdit(stock);setSymbol(stock.provider_symbol || '');setExchange(stock.provider_exchange || '');setNotes(stock.notes || '');setPaused(stock.status==='reviewed');setReviewReason(['listing_ended','ticker_changed','trading_halted','provider_unsupported'].includes(stock.reason)?stock.reason:'listing_ended');setPreserve(false);}}><Pencil className="h-3 w-3 mr-1"/>코드·검토</Button>
-            <Button size="sm" disabled={busy || running || stock.status!=='open'} onClick={() => action('/runs', {scope:'retry',stock_ids:[stock.stock_id]})}>재시도</Button></div></div>
+            <Button size="sm" disabled={busy || marketRunning(stock.market) || stock.status!=='open'} onClick={() => action('/runs', {market:stock.market,scope:'retry',stock_ids:[stock.stock_id]})}>재시도</Button></div></div>
         <p className="text-xs text-muted-foreground break-words">{stock.message}</p>
         {stock.provider_symbol && <p className="text-xs">공급사 코드: {stock.provider_symbol} · {stock.provider_exchange || stock.exchange}</p>}
         {stock.notes && <p className="text-sm">메모: {stock.notes}</p>}

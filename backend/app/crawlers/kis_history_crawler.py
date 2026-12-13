@@ -77,8 +77,8 @@ class KISHistoryCrawler:
             return (True, "full", None)
 
         # 데이터 부족 → 전체 수집
-        expanded_us_history = stock.market == 'US' and (getattr(stock, 'history_lookback_days', 0) or 0) >= 365
-        if count < min_records and not expanded_us_history:
+        expanded_history = (getattr(stock, 'history_lookback_days', 0) or 0) >= 365
+        if count < min_records and not expanded_history:
             return (True, "full", None)
 
         # 데이터 충분 → 마지막 날짜 확인
@@ -149,7 +149,9 @@ class KISHistoryCrawler:
 
             # 시장별로 API 호출
             if stock.market == "KR":
-                ohlcv_data = self._collect_kr_stock_history(stock.symbol, start_date_str, end_date_str)
+                from app.market_clock import latest_session
+                expected = latest_session(market='KR')[0]
+                ohlcv_data = self._collect_kr_stock_history(stock.symbol, start_date_str, expected.strftime('%Y%m%d'))
             elif stock.market == "US":
                 exchange = stock.provider_exchange or self._get_us_exchange_code(stock.exchange)
                 # Precision repair must cover all previously saved sessions.
@@ -167,11 +169,10 @@ class KISHistoryCrawler:
                 logger.warning(f"No data received for {stock.symbol}")
                 return {"success": False, "error": "No data received from API"}
 
-            if stock.market == 'US':
-                from app.market_clock import latest_session
-                expected = latest_session(market=stock.market)[0]
-                if expected not in {row['date'] for row in ohlcv_data}:
-                    raise RuntimeError(f'Stale history: provider omitted expected session {expected}')
+            from app.market_clock import latest_session
+            expected = latest_session(market=stock.market)[0]
+            if expected not in {row['date'] for row in ohlcv_data}:
+                raise RuntimeError(f'Stale history: provider omitted expected session {expected}')
 
             if stock.market == "US" and (stock.history_precision_version or 0) < 1:
                 existing_dates = {row.date for row in db.query(StockPriceHistory.date).filter(StockPriceHistory.stock_id == stock.id).all()}
@@ -243,35 +244,29 @@ class KISHistoryCrawler:
         Returns:
             OHLCV 데이터 리스트
         """
-        try:
-            raw_data = self.kis_client.get_kr_stock_ohlcv(
-                symbol=symbol,
-                start_date=start_date,
-                end_date=end_date,
-                period="D"  # 일봉
-            )
-
-            # 데이터 변환
-            result = []
-            for item in raw_data:
-                try:
-                    result.append({
-                        "date": datetime.strptime(item["stck_bsop_date"], "%Y%m%d").date(),
-                        "open_price": int(item.get("stck_oprc", 0)),
-                        "high_price": int(item.get("stck_hgpr", 0)),
-                        "low_price": int(item.get("stck_lwpr", 0)),
-                        "close_price": int(item.get("stck_clpr", 0)),
-                        "volume": int(item.get("acml_vol", 0))
-                    })
-                except (ValueError, KeyError) as e:
-                    logger.warning(f"Error parsing KR data: {str(e)}, item: {item}")
+        import time
+        start = datetime.strptime(start_date, "%Y%m%d").date()
+        end = datetime.strptime(end_date, "%Y%m%d").date()
+        result = []
+        while start <= end:
+            # Domestic history responses contain at most 100 bars.
+            through = min(end, start + timedelta(days=95))
+            rows = self.kis_client.get_kr_stock_ohlcv(symbol, start.strftime("%Y%m%d"), through.strftime("%Y%m%d"), "D")
+            for row in rows:
+                if not row.get("stck_bsop_date"):
                     continue
-
-            return result
-
-        except Exception as e:
-            logger.error(f"Error fetching KR stock history: {str(e)}")
-            return []
+                day = datetime.strptime(row["stck_bsop_date"], "%Y%m%d").date()
+                if start <= day <= through:
+                    close = int(row["stck_clpr"])
+                    prices = [int(row[key]) for key in ("stck_oprc", "stck_hgpr", "stck_lwpr")]
+                    if close <= 0 or min(prices) <= 0:
+                        continue
+                    result.append(dict(date=day, close_price=close, open_price=prices[0],
+                                       high_price=prices[1], low_price=prices[2], volume=int(row["acml_vol"])))
+            start = through + timedelta(days=1)
+            if start <= end:
+                time.sleep(.6)
+        return result
 
     def _collect_us_stock_history(self, symbol: str, exchange: str, start_date: date = None, end_date: date = None, adjusted: bool = False) -> List[Dict]:
         """Fetch dated pages and preserve fractional OHLC values."""

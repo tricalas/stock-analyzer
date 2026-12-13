@@ -18,6 +18,6 @@ export default function DataStatusBanner() {
         {us.current_history<target && <span className="text-amber-600"> · {target-us.current_history}종목 지연·복구 필요</span>}
         {!!us.reviewed_count && <span> · 거래·코드 검토로 수집 중단 {us.reviewed_count}종목 (전체 {us.total}종목)</span>}
         {user.is_admin && <Link className="underline ml-2" href="/settings/operations">상태·복구</Link>}</p> : <p>최신 데이터 상태 확인 중…</p>}
-    {!!kr?.total && <p>한국 {kr.total}종목 · 자동 수집 대상 아님 · 확정 일봉 {kr.current_history}/{kr.total}</p>}
+    {!!kr?.total && <p>한국 기준 {kr.expected_session} · 자동 수집 {kr.collection_total ?? 0}종목 · 확정 일봉 {kr.current_history}/{kr.collection_total ?? 0}</p>}
   </div>;
 }

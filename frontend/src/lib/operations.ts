@@ -1,7 +1,7 @@
 import { apiFetch, API_BASE_URL } from './http';
 
 export interface Run {
-  id: string; scope: string; stage: string; status: string; session_date: string;
+  id: string; market: 'US' | 'KR'; scope: string; stage: string; status: string; session_date: string;
   created_at: string; updated_at: string; error_message?: string;
   progress: { current_item: number; total_items: number; success_count: number; failed_count: number };
 }
@@ -16,7 +16,7 @@ export interface OperationsOverview {
 }
 export interface Recovery {
   status: 'open' | 'reviewed' | 'resolved'; stock_id: number; symbol: string; name: string; reason: string; message: string; notes: string;
-  attempts: number; last_seen_at: string; exchange: string;
+  attempts: number; last_seen_at: string; market: 'US' | 'KR'; exchange: string;
   provider_symbol: string | null; provider_exchange: string | null;
 }
 export const reasons: Record<string, string> = {

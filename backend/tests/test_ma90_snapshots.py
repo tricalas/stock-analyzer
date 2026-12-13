@@ -92,7 +92,7 @@ class DatedMa90(fixtures.Regressions):
 
     def test_personal_tags_filter_after_membership_and_pagination_stats_agree(self):
         self.bars(baseline_price=110)
-        second=Stock(symbol='SECOND',name='Second',market='US',history_precision_version=1,market_cap=200)
+        second=Stock(symbol='SECOND',name='Second',market='US',collection_rank=2,history_precision_version=1,market_cap=200)
         self.db.add(second);self.db.commit();self.bars(second,baseline_price=110)
         self.generate()
         dislike=self.db.query(StockTag).filter_by(name='dislike').one()
@@ -179,7 +179,7 @@ class DatedMa90(fixtures.Regressions):
             upgrade_database(target);upgrade_database(target)
             self.assertIn('ma90_snapshot_items',inspect(target).get_table_names())
             with target.connect() as connection:
-                self.assertEqual(connection.execute(text('select version_num from alembic_version')).scalar(),'0009_weekly_patterns')
+                self.assertEqual(connection.execute(text('select version_num from alembic_version')).scalar(),'0010_ranked_collection')
             target.dispose()
 
 # Reuse the isolated database fixture, without rediscovering its original tests.

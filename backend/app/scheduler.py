@@ -10,8 +10,8 @@ class StockScheduler:
         pass
 
     def get_jobs(self):
-        return [{'id': 'durable_us_pipeline', 'name': '미국 장 마감 20분 후 수집·분석 / 중단 시 이어서 실행',
-                 'interval_seconds': 60, 'enabled': settings.ENABLE_AUTO_HISTORY_COLLECTION}]
+        return [{'id': f'durable_{market}_pipeline', 'name': f'{label} 장 마감 20분 후 수집·분석',
+                 'interval_seconds': 60, 'enabled': settings.ENABLE_AUTO_HISTORY_COLLECTION} for market, label in [('us', '미국'), ('kr', '한국')]]
 
     def trigger_manual_crawl(self):
         from app.database import SessionLocal

@@ -77,7 +77,7 @@ def generate_snapshots(db, days, origin='reconstructed', source_run_id=None, rep
     days = [d for d in days if replace or d not in existing]
     if not days:
         return []
-    stocks = db.query(Stock).filter(Stock.market == 'US', Stock.is_active == True,
+    stocks = db.query(Stock).filter(Stock.market == 'US', Stock.is_active == True, Stock.collection_rank != None,
         ~Stock.recovery_issue.has(RecoveryIssue.status == 'reviewed')).order_by(Stock.id).all()
     earliest = min(required_sessions(comparison_session(d), period)[0] for d in days)
     prices = defaultdict(dict)
@@ -139,7 +139,7 @@ def ensure_daily_snapshot(db, now=None, period=90):
     Snapshot, _ = snapshot_models(period)
     expected = latest_session(now)[0]
     active_dates = {r.session_date for r in db.query(PipelineRun).filter(PipelineRun.active_key == 'US')}
-    runs = db.query(PipelineRun).filter(PipelineRun.session_date <= expected,
+    runs = db.query(PipelineRun).filter(PipelineRun.market == 'US', PipelineRun.session_date <= expected,
         PipelineRun.session_date >= expected-timedelta(days=45),
         PipelineRun.status.in_(['completed', 'partial']), PipelineRun.completed_at != None).order_by(
         PipelineRun.session_date.desc(), PipelineRun.completed_at.desc()).all()

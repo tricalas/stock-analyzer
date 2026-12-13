@@ -125,7 +125,7 @@ def ranking_key(item):
 
 
 def eligible_stocks(db):
-    return db.query(Stock).filter(Stock.market=='US',Stock.is_active==True,
+    return db.query(Stock).filter(Stock.market=='US',Stock.is_active==True,Stock.collection_rank!=None,
         ~Stock.recovery_issue.has(status='reviewed')).order_by(Stock.id).all()
 
 
@@ -165,7 +165,7 @@ def ensure_weekly_report(db,now=None):
     if db.bind.dialect.name=='postgresql' and not db.execute(text('SELECT pg_try_advisory_xact_lock(813452906)')).scalar():
         raise SnapshotBusy('Weekly report generation is already running')
     if db.get(WeeklyPatternReport,end) is not None:return False
-    source=db.query(PipelineRun).filter(PipelineRun.session_date==end,PipelineRun.status.in_(['completed','partial']),
+    source=db.query(PipelineRun).filter(PipelineRun.market=='US',PipelineRun.session_date==end,PipelineRun.status.in_(['completed','partial']),
         PipelineRun.completed_at!=None).order_by(PipelineRun.completed_at.desc()).first()
     if source is None or db.query(PipelineRun).filter_by(active_key='US').first():return False
     stocks=eligible_stocks(db)

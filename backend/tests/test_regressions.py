@@ -51,7 +51,7 @@ class Regressions(unittest.TestCase):
         self.admin = User(nickname='Admin', pin_hash=self.pin_hash, is_admin=True)
         self.user = User(nickname='Member', pin_hash=self.pin_hash, is_admin=False)
         self.other = User(nickname='Other', pin_hash=self.pin_hash, is_admin=False)
-        self.stock = Stock(symbol='TEST', name='Test stock', market='US', current_price=123.45,
+        self.stock = Stock(symbol='TEST', name='Test stock', market='US', collection_rank=1, current_price=123.45,
                            history_precision_version=1, history_updated_at=datetime.utcnow())
         self.db.add_all([self.admin,self.user,self.other,self.stock]); self.db.commit()
         self.client = TestClient(app, raise_server_exceptions=False)

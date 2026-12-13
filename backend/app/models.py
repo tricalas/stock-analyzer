@@ -51,6 +51,7 @@ class Stock(Base):
     roe = Column(Float)  # ROE
 
     # 순위 정보
+    collection_rank = Column(Integer)  # Latest automatic collection universe, per US market or Korean board
     market_cap_rank = Column(Integer)  # 시가총액 순위
 
     # 기술적 지표
@@ -614,6 +615,8 @@ class TokenRefreshState(Base):
 
 class PipelineRun(Base):
     __tablename__ = "pipeline_runs"
+    market = Column(String(2), nullable=False, default="US", server_default="US")
+    quote_attempts = Column(Integer, nullable=False, default=0, server_default="0")
     id = Column(String(100), primary_key=True, default=lambda: str(uuid.uuid4()))
     daily_key = Column(String(40), unique=True)
     active_key = Column(String(10), unique=True)

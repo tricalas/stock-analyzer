@@ -141,11 +141,11 @@ class NaverUSStockCrawler(BaseCrawler):
             stock_name_eng = stock_data.get("stockNameEng", "")
 
             # 거래소 정보
-            exchange_info = stock_data.get("stockExchangeType", {})
+            exchange_info = stock_data.get("stockExchangeType") or {}
             exchange_name = exchange_info.get("name", exchange)
 
             # 산업 정보
-            industry_info = stock_data.get("industryCodeType", {})
+            industry_info = stock_data.get("industryCodeType") or {}
             industry = industry_info.get("industryGroupKor", "")
 
             stock_info = {

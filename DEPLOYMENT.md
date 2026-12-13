@@ -9,7 +9,7 @@ The public application is served at https://www.tricalas.com (Vercel project `st
 - Railway worker: `Worker (Celery)`, `APP_ROLE=worker`.
 - PostgreSQL stores application data. Redis provides the Celery broker/result backend and shared API cache.
 - `start-service.sh` selects the API, worker or scheduler role. All roles run `python -m app.migrate`; a failed migration prevents startup.
-- The dedicated scheduler dispatches automatic collection and analysis. NYSE sessions determine the expected date, including daylight saving time, holidays and early closes.
+- The dedicated scheduler dispatches automatic collection and analysis. US and Korean daily runs use separate NYSE and KRX sessions, including holidays and early closes. Each starts after its own close plus 20 minutes.
 
 ## Required environment
 
@@ -32,6 +32,8 @@ KIS_IS_MOCK=true
 Generate `SECRET_KEY` with `python -c 'import secrets; print(secrets.token_urlsafe(48))'`. Never commit generated keys, PINs, database dumps, or service credentials. Rotating the JWT key requires users to sign in again. `SUPER_PIN` is disabled when empty. Existing users and their PIN hashes are preserved.
 
 The worker uses `APP_ROLE=worker` and `ENABLE_AUTO_HISTORY_COLLECTION=false`. The scheduler uses `APP_ROLE=scheduler`, `ENABLE_AUTO_HISTORY_COLLECTION=true` and `API_PUBLIC_URL` set to the API URL. Keep JWT, database, Redis and KIS settings consistent across services. The frontend needs `NEXT_PUBLIC_API_URL` set to the API URL above in Vercel.
+
+Daily runs refresh the listing rankings before fetching individual price histories. The US target is the 500 largest eligible stock listings across Nasdaq, NYSE and NYSE American. The Korean targets are the largest 200 KOSPI and 100 KOSDAQ stocks. Ranking metadata is read across each market, while per-symbol collection and analysis use only the selected listings. Each market publishes its ranking atomically. Prior stock records, personal tags and price histories survive membership changes. Daily quote-stage failures retry with backoff, and each market has its own durable run, checkpoints and recovery queue.
 
 ## Validate before deployment
 
@@ -81,7 +83,7 @@ References: [Celery task acknowledgement and worker-loss behavior](https://docs.
 
 ## Freshness and research validation
 
-Migration `0003_data_freshness` adds independent quote collection timestamps and closed-session/analysis dates. A candle is final only when it was fetched after its exchange session closed. Intraday rows are fetched again even if their date matches the expected session. The migration does not infer quote timestamps from general stock update times or invent missing analysis dates. US and Korean session calendars are evaluated separately; Korean stocks remain outside automatic collection.
+Migration `0003_data_freshness` adds independent quote collection timestamps and closed-session/analysis dates. A candle is final only when it was fetched after its exchange session closed. Intraday rows are fetched again even if their date matches the expected session. The migration does not infer quote timestamps from general stock update times or invent missing analysis dates. US and Korean session calendars are evaluated separately.
 
 The stock and signal views expose the confirmed trading date, collection time and both analysis dates. `/api/data-status` reports actual coverage instead of presenting a single maximum date as proof that every stock is current. Administrator operations also supports an explicit recent-seven-day refresh, which can repair earlier intraday snapshots before rebuilding derived signals.
 

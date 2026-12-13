@@ -39,7 +39,7 @@ def stock_freshness(stock):
         'ma_current': analysis_current(stock.ma_signal_as_of_date, stock.ma_signal_analyzed_at),
         'trend_status': 'insufficient_history' if (stock.history_records_count or 0)<60 else ('current' if analysis_current(stock.signal_as_of_date,stock.signal_analyzed_at) else 'pending'),
         'ma_status': 'insufficient_history' if (stock.history_records_count or 0)<90 else ('current' if analysis_current(stock.ma_signal_as_of_date,stock.ma_signal_analyzed_at) else 'pending'),
-        'automatic_collection': stock.market == 'US' and not paused,
+        'automatic_collection': stock.collection_rank is not None and stock.is_active and not paused,
         'price_basis': 'unadjusted' if stock.market == 'US' else 'unknown',
     }
 

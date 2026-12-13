@@ -30,6 +30,7 @@ def enqueue(run):
 
 
 class RunRequest(BaseModel):
+    market: Literal["US", "KR"] = "US"
     scope: Literal['all', 'tagged', 'retry'] = 'all'
     days: int = Field(default=180, ge=180, le=1000)
     stock_ids: list[int] | None = Field(default=None, max_length=500)
@@ -79,7 +80,7 @@ def acknowledge(key: str, db: Session = Depends(get_db)):
 def start_run(request: RunRequest, db: Session = Depends(get_db)):
     if request.stock_ids is not None and request.scope != 'retry':
         raise HTTPException(422, '종목 선택은 재시도 모드에서 사용해주세요.')
-    run = create_run(db, request.scope, request.days, stock_ids=request.stock_ids, refresh_days=request.refresh_days)
+    run = create_run(db, request.scope, request.days, stock_ids=request.stock_ids, refresh_days=request.refresh_days, market=request.market)
     return enqueue(run)
 
 
@@ -92,12 +93,13 @@ def resume_run(run_id: str, db: Session = Depends(get_db)):
         raise HTTPException(409, '완료된 작업의 실패 종목은 재시도 메뉴를 이용해주세요.')
     if run.lease_until and run.lease_until > datetime.utcnow():
         return enqueue(run)
-    other = db.query(PipelineRun).filter(PipelineRun.active_key == 'US', PipelineRun.id != run_id).first()
+    other = db.query(PipelineRun).filter(PipelineRun.active_key == run.market, PipelineRun.id != run_id).first()
     if other:
         raise HTTPException(409, '다른 수집·분석 작업이 실행 중입니다.')
     run.status = 'queued'
     run.cancel_requested = False
-    run.active_key = 'US'
+    run.active_key = run.market
+    run.quote_attempts = 0
     run.next_attempt_at = None
     run.error_message = None
     run.completed_at = None
@@ -122,7 +124,7 @@ def recovery(reason: str | None = None, search: str = '', status: Literal['open'
     total = query.count()
     rows = query.order_by(Stock.symbol).offset(skip).limit(limit).all()
     return {'total': total, 'items': [{**serialize(issue), 'symbol': stock.symbol, 'name': stock.name,
-             'exchange': stock.exchange, 'provider_symbol': stock.provider_symbol,
+             'market': stock.market, 'exchange': stock.exchange, 'provider_symbol': stock.provider_symbol,
              'provider_exchange': stock.provider_exchange} for issue, stock in rows]}
 
 
@@ -132,7 +134,7 @@ def update_mapping(stock_id: int, request: MappingRequest, db: Session = Depends
     issue = db.get(RecoveryIssue, stock_id)
     if stock is None or issue is None or stock.market != 'US':
         raise HTTPException(404, '복구 대상 종목을 찾을 수 없습니다.')
-    if db.query(PipelineRun).filter_by(active_key='US').first():
+    if db.query(PipelineRun).filter_by(active_key=stock.market).first():
         raise HTTPException(409, '수집·분석 작업 종료 후 공급사 코드를 수정해주세요.')
     if (request.reviewed or request.preserve_validated_history) and 'https://' not in request.notes:
         raise HTTPException(422, '확인 근거의 HTTPS 주소와 검토 내용을 메모에 남겨주세요.')

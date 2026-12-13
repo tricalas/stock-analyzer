@@ -197,9 +197,9 @@ class Operations(unittest.TestCase):
         from app.signal_analyzer import SignalAnalyzer
         from app.ma_signal_analyzer import MASignalAnalyzer
         record_issue(self.db,self.stock.id,'No data').status='reviewed';self.db.commit()
-        with patch('app.crawlers.naver_us_crawler.NaverUSStockCrawler.fetch_all_us_stocks',
-                   return_value=[dict(symbol=self.stock.symbol,current_price=999999,name='Other issuer')]):
+        with patch('app.crawlers.ranked_listings.ranked_quotes', return_value=[[]]) as fetch:
             CrawlerManager().update_stock_list('US')
+            self.assertIn(self.stock.symbol, fetch.call_args.args[1])
         self.db.expire_all();self.assertEqual(self.stock.current_price,123.45)
         self.assertEqual(self.stock.name,'Test stock')
         for analyzer in (SignalAnalyzer(),MASignalAnalyzer()):

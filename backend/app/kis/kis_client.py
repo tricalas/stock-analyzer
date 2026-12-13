@@ -254,28 +254,15 @@ class KISClient:
             "FID_INPUT_DATE_1": start_date,
             "FID_INPUT_DATE_2": end_date,
             "FID_PERIOD_DIV_CODE": period,  # D: 일, W: 주, M: 월
-            "FID_ORG_ADJ_PRC": "0"  # 0: 수정주가 반영 안함, 1: 수정주가 반영
+            "FID_ORG_ADJ_PRC": "1"  # 국내주식기간별시세 원주가
         }
 
-        headers = self._get_headers(tr_id)
-
-        try:
-            response = self.client.get(url, headers=headers, params=params)
-            response.raise_for_status()
-
-            result = response.json()
-
-            if result.get("rt_cd") == "0":
-                output = result.get("output2", [])
-                logger.info(f"Fetched {len(output)} OHLCV records for {symbol}")
-                return output
-            else:
-                logger.error(f"Failed to get KR stock OHLCV: {result.get('msg1')}")
-                return []
-
-        except Exception as e:
-            logger.error(f"Error getting KR stock OHLCV for {symbol}: {str(e)}")
-            return []
+        response = self._get_market_response(url, tr_id, params)
+        result = response.json()
+        if result.get("rt_cd") != "0":
+            raise RuntimeError(f"KIS domestic history failed (HTTP {response.status_code}): {result.get('msg_cd')} {result.get('msg1')}")
+        response.raise_for_status()
+        return result.get("output2", [])
 
     # ==================== 해외 주식 시세 ====================
 
