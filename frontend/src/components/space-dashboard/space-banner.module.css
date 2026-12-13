@@ -38,71 +38,30 @@
 
 .sky {
   position: absolute;
-  inset: 0 0 0 43%;
-  overflow: hidden;
-  background:
-    radial-gradient(circle, var(--line) .8px, transparent 1px) 0 0 / 12px 12px,
-    radial-gradient(ellipse at center, var(--halo), transparent 68%);
-  mask-image: radial-gradient(ellipse 50% 50% at center, black 50%, transparent 100%);
+  inset: 0 0 0 37%;
   pointer-events: none;
+}
+
+.sky::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle, var(--line) .75px, transparent 1px) 0 0 / 16px 16px,
+    radial-gradient(ellipse at center, var(--halo), transparent 67%);
+  mask-image: radial-gradient(ellipse at center, black, transparent 70%);
 }
 
 .system {
   position: absolute;
-  left: 50%;
-  top: 50%;
-  width: clamp(14rem, 51cqw, 39rem);
-  aspect-ratio: 1;
-  transform: translate(-50%, -50%);
-}
-
-.plane {
-  position: absolute;
   inset: 0;
-  transform: rotate(-23deg) scaleY(.52);
+  width: 100%;
+  height: 100%;
 }
 
-.orbit {
-  position: absolute;
-  inset: 0;
-  border: 1.5px solid var(--line);
-  border-radius: 50%;
-  animation: circle 22s linear infinite;
-}
-
-.orbit:nth-child(2) {
-  inset: 12%;
-  animation-duration: 15s;
-  animation-delay: -5s;
-  animation-direction: reverse;
-}
-
-.orbit:nth-child(3) {
-  inset: 24%;
-  animation-duration: 10s;
-  animation-delay: -4s;
-}
-
-.orbit::before {
-  content: "";
-  position: absolute;
-  top: 50%;
-  left: 0;
-  width: clamp(6px, 1.1cqw, 12px);
-  aspect-ratio: 1;
-  border-radius: 50%;
-  translate: -50% -50%;
-  background: var(--accent);
-}
-
-.planet {
-  position: absolute;
-  inset: 34%;
-  border-radius: 50%;
-  background:
-    radial-gradient(circle at 24% 20%, #fff4ce, transparent 40%),
-    radial-gradient(circle at 32% 29%, #f3cda0 4%, #dc997c 40%, #ae6972 65%, #563f56 87%);
-  box-shadow: inset -3px -2px 9px #54354a44, 0 6px 24px #77536526;
+@container (max-width: 32rem) {
+  .title { margin-block: 1.5rem clamp(8rem, 39cqw, 11rem); }
+  .sky { inset: auto 0 0; height: clamp(8.5rem, 42cqw, 12rem); }
 }
 
 .control {
@@ -120,11 +79,7 @@
 }
 
 .control:focus-visible { outline: 2px solid var(--foreground); outline-offset: 2px; }
-.banner[data-paused="true"] .orbit { animation-play-state: paused; }
-
-@keyframes circle { to { transform: rotate(1turn); } }
 
 @media (prefers-reduced-motion: reduce) {
-  .orbit { animation: none; }
   .control { display: none; }
 }
