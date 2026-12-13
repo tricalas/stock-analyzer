@@ -52,7 +52,7 @@ def seed_issues(db):
     rows = db.query(Stock.id, HistoryCollectionLog.error_message).outerjoin(
         latest, latest.c.stock_id == Stock.id).outerjoin(HistoryCollectionLog, HistoryCollectionLog.id == latest.c.id).outerjoin(
         RecoveryIssue, RecoveryIssue.stock_id == Stock.id).filter(
-        Stock.collection_rank != None, Stock.is_active == True, Stock.history_precision_version < 1,
+        Stock.market == 'US', Stock.collection_rank != None, Stock.is_active == True, Stock.history_precision_version < 1,
         ~Stock.recovery_issue.has(RecoveryIssue.status == 'reviewed'),
         RecoveryIssue.stock_id == None).all()
     for stock_id, error in rows:

@@ -97,9 +97,13 @@ def evaluate_data(db, now=None):
         PipelineRun.updated_at < now-timedelta(minutes=3),
         or_(PipelineRun.next_attempt_at == None, PipelineRun.next_attempt_at <= now)).first() is not None
     alert(db, 'pipeline:stalled', '수집·분석 작업 지연', '작업 응답을 기다리는 중입니다. 실행 기한이 지나면 저장된 단계부터 자동으로 이어집니다.', stalled)
-    last = db.query(PipelineRun).order_by(PipelineRun.created_at.desc()).first()
-    alert(db, 'pipeline:failed', '수집·분석 작업 중단', last.error_message if last else '', last is not None and last.status == 'failed', 'critical')
-    alert(db, 'pipeline:partial', '수집·분석 일부 종목 실패', last.error_message if last else '', last is not None and last.status == 'partial')
+    for market, suffix in [('US', ''), ('KR', ':KR')]:
+        last = db.query(PipelineRun).filter_by(market=market).order_by(PipelineRun.created_at.desc()).first()
+        detail = last.error_message if last else ''
+        alert(db, 'pipeline:failed'+suffix, f'{market} 수집·분석 작업 중단', detail,
+              last is not None and last.status == 'failed', 'critical')
+        alert(db, 'pipeline:partial'+suffix, f'{market} 수집·분석 일부 종목 실패', detail,
+              last is not None and last.status == 'partial')
     return {'session_date': session.isoformat(), 'stale_stocks': stale, 'recovery_stocks': pending}
 
 
@@ -119,7 +123,7 @@ def operational_tick():
             check_result(db, 'Scheduler', True, '1분 간격 상태 점검·중단 작업 복구')
             seed_issues(db)
             if settings.ENABLE_AUTO_HISTORY_COLLECTION:
-                for market in ('US',):
+                for market in ('US', 'KR'):
                     session, _ = latest_session(market=market)
                     create_run(db, market=market, daily_key=daily_run_key(market, session),
                                days=max(365, settings.HISTORY_COLLECTION_DAYS))

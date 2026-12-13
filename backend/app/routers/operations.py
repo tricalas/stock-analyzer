@@ -56,7 +56,8 @@ def overview(db: Session = Depends(get_db)):
             'monitoring_stale': scheduler is None or scheduler.checked_at < datetime.utcnow()-timedelta(minutes=3),
             'alerts': [serialize(a) for a in open_alerts],
             'unacknowledged_alerts': sum(a.acknowledged_at is None for a in open_alerts),
-            'recovery_count': db.query(RecoveryIssue).filter_by(status='open').count(),
+            'recovery_count': db.query(RecoveryIssue).join(Stock, Stock.id == RecoveryIssue.stock_id).filter(
+                RecoveryIssue.status == 'open', Stock.collection_rank != None).count(),
             'reviewed_count': db.query(RecoveryIssue).filter_by(status='reviewed').count(),
             'runs': [{**serialize(run), 'progress': serialize(db.query(TaskProgress).filter_by(task_id=run.id).one())} for run in runs]}
 
@@ -117,6 +118,8 @@ def recovery(reason: str | None = None, search: str = '', status: Literal['open'
     query = db.query(RecoveryIssue, Stock).join(Stock, Stock.id == RecoveryIssue.stock_id)
     if status != 'all':
         query = query.filter(RecoveryIssue.status == status)
+    if status == 'open':
+        query = query.filter(Stock.collection_rank != None)
     if reason:
         query = query.filter(RecoveryIssue.reason == reason)
     if search:
