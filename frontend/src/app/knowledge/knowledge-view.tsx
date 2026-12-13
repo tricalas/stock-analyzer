@@ -1,6 +1,6 @@
 "use client"
 
-import { useMemo, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { useQuery } from "@tanstack/react-query"
@@ -38,11 +38,24 @@ function makeLayout(graph: Graph) {
   return { points, byId: new Map(points.map(p => [p.id, p])) }
 }
 
+const initialView = { zoom: 1, x: 0, y: 0 }
+
+function zoomView(view: typeof initialView, factor: number, anchor: { x: number; y: number } = view) {
+  const zoom = Math.min(6, Math.max(0.5, view.zoom * factor))
+  if (zoom === view.zoom) return view
+  const ratio = zoom / view.zoom
+  return {
+    zoom,
+    x: anchor.x + (view.x - anchor.x) * ratio,
+    y: anchor.y + (view.y - anchor.y) * ratio,
+  }
+}
+
 function MapView({ graph }: { graph: Graph }) {
   const [query, search] = useState("")
   const [active, select] = useState("")
-  const [zoom, setZoom] = useState(1)
-  const [pan, setPan] = useState({ x: 0, y: 0 })
+  const [view, setView] = useState(initialView)
+  const svgRef = useRef<SVGSVGElement>(null)
   const drag = useRef<{ x: number; y: number } | null>(null)
   const { points, byId } = useMemo(() => makeLayout(graph), [graph])
   const selected = byId.get(active)
@@ -50,11 +63,33 @@ function MapView({ graph }: { graph: Graph }) {
     e.source === active ? [e.target] : e.target === active ? [e.source] : [])), [graph.links, active])
   const matches = graph.nodes.filter(n => n.title.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()))
   const matchIds = new Set(matches.map(n => n.id))
+  useEffect(() => {
+    const svg = svgRef.current
+    if (!svg) return
+    const onWheel = (event: WheelEvent) => {
+      // A wheel event already consumed by page scrolling must not also zoom the map.
+      if (!event.cancelable || !event.deltaY) return
+      const screen = svg.getScreenCTM()
+      if (!screen) return
+      event.preventDefault()
+      const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(screen.inverse())
+      const box = svg.viewBox.baseVal
+      const anchor = { x: point.x - box.width / 2, y: point.y - box.height / 2 }
+      let delta = event.deltaY
+      if (event.deltaMode === WheelEvent.DOM_DELTA_LINE) delta *= 16
+      if (event.deltaMode === WheelEvent.DOM_DELTA_PAGE) delta *= svg.clientHeight
+      const factor = Math.exp(-delta * 0.002)
+      setView(current => zoomView(current, factor, anchor))
+    }
+    svg.addEventListener("wheel", onWheel, { passive: false })
+    return () => svg.removeEventListener("wheel", onWheel)
+  }, [])
+
   function focus(note: Note) {
     select(note.id)
-    if (zoom > 1) {
+    if (view.zoom > 1) {
       const p = byId.get(note.id)
-      if (p) setPan({ x: (400 - (p.x || 0)) * zoom, y: (235 - (p.y || 0)) * zoom })
+      if (p) setView(v => ({ ...v, x: (400 - (p.x || 0)) * v.zoom, y: (235 - (p.y || 0)) * v.zoom }))
     }
   }
   return <>
@@ -63,7 +98,7 @@ function MapView({ graph }: { graph: Graph }) {
     </header>
     <div className="grid gap-6 @3xl:grid-cols-[minmax(0,1fr)_minmax(14rem,30%)]">
       <section className={styles.map} aria-label="노트 연결 지도">
-        <svg viewBox="0 0 800 470" className={styles.svg} aria-label="노트를 선택해 연결 확인"
+        <svg ref={svgRef} viewBox="0 0 800 470" className={styles.svg} aria-label="노트를 선택해 연결 확인"
           onPointerDown={e => {
             if ((e.target as Element).closest("[data-note]")) return
             drag.current = { x: e.clientX, y: e.clientY }; e.currentTarget.setPointerCapture(e.pointerId)
@@ -73,10 +108,10 @@ function MapView({ graph }: { graph: Graph }) {
             const rect = e.currentTarget.getBoundingClientRect()
             const scale = Math.min(rect.width / 800, rect.height / 470)
             const dx = (e.clientX - drag.current.x) / scale, dy = (e.clientY - drag.current.y) / scale
-            setPan(v => ({ x: v.x + dx, y: v.y + dy })); drag.current = { x: e.clientX, y: e.clientY }
+            setView(v => ({ ...v, x: v.x + dx, y: v.y + dy })); drag.current = { x: e.clientX, y: e.clientY }
           }}
           onPointerUp={() => { drag.current = null }} onPointerCancel={() => { drag.current = null }}>
-          <g transform={`translate(${400 + pan.x} ${235 + pan.y}) scale(${zoom}) translate(-400 -235)`}>
+          <g transform={`translate(${400 + view.x} ${235 + view.y}) scale(${view.zoom}) translate(-400 -235)`}>
             {graph.links.map(e => {
               const a = byId.get(e.source), b = byId.get(e.target)
               if (!a || !b) return null
@@ -101,9 +136,9 @@ function MapView({ graph }: { graph: Graph }) {
         <div className={styles.legend}>{Array.from(new Set(graph.nodes.map(n => n.group))).map(g =>
           <span key={g}><i style={{ background: color(g) }}/>{g}</span>)}</div>
         <div className="absolute right-3 bottom-3 flex rounded-lg border bg-card p-0.5 shadow-xs">
-          <Button size="icon" variant="ghost" aria-label="축소" onClick={() => setZoom(z => Math.max(0.5, z / 1.3))}><Minus size={17}/></Button>
-          <Button size="icon" variant="ghost" aria-label="지도 위치 초기화" onClick={() => { setPan({ x: 0, y: 0 }); setZoom(1) }}><Crosshair size={17}/></Button>
-          <Button size="icon" variant="ghost" aria-label="확대" onClick={() => setZoom(z => Math.min(6, z * 1.3))}><Plus size={17}/></Button>
+          <Button size="icon" variant="ghost" aria-label="축소" onClick={() => setView(v => zoomView(v, 1 / 1.3))}><Minus size={17}/></Button>
+          <Button size="icon" variant="ghost" aria-label="지도 위치 초기화" onClick={() => setView(initialView)}><Crosshair size={17}/></Button>
+          <Button size="icon" variant="ghost" aria-label="확대" onClick={() => setView(v => zoomView(v, 1.3))}><Plus size={17}/></Button>
         </div>
       </section>
       <aside className="min-w-0">
