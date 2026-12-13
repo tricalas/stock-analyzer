@@ -45,7 +45,7 @@ export function SpaceSidebar({ adminLinks = [], tagLinks = [] }: { adminLinks?: 
   const pathname = usePathname()
   const { user, isAuthenticated, loading, logout } = useAuth()
   const onHome = pathname === "/"
-  const { isMobile, setOpen, openMobile, setOpenMobile } = useSidebar()
+  const { isMobile, open, setOpen, openMobile, setOpenMobile } = useSidebar()
   const [panel, setPanel] = useState(onHome ? "home" :
     pathname === "/profile" || pathname.startsWith("/settings") ? "account" : "/stocks/dashboard")
   const interest = interests.find(item => item.href === panel)
@@ -57,11 +57,20 @@ export function SpaceSidebar({ adminLinks = [], tagLinks = [] }: { adminLinks?: 
     else setOpen(true)
   }
 
+  const expanded = isMobile ? openMobile : open
+  const toggleLabel = expanded ? "사이드바 접기" : "사이드바 펼치기"
+  const floatingToggle = (
+    <SidebarTrigger
+      aria-expanded={expanded}
+      aria-label={toggleLabel}
+      title={toggleLabel}
+      className="absolute top-3 right-0 z-10 size-7 translate-x-1/2 rounded-full border border-sidebar-border bg-sidebar text-sidebar-foreground shadow-sm hover:bg-sidebar-accent dark:hover:bg-sidebar-accent"
+    />
+  )
   const railButton = "size-10 shrink-0 justify-center rounded-lg p-0 group-data-[collapsible=icon]:size-10! group-data-[collapsible=icon]:p-0! [&>svg]:size-5"
   const rail = (
     <Sidebar collapsible="none" role="navigation" aria-label="공간 탐색" className="w-14 shrink-0 items-center border-r border-sidebar-border py-2">
       <SidebarHeader>
-        <SidebarTrigger className="size-10" />
         {onHome ? (
           <SidebarMenuButton aria-label="공간 홈" aria-pressed={panel === "home"} isActive={panel === "home"}
             tooltip={{ children: "공간 홈", hidden: false }} className={railButton} onClick={() => showPanel("home")}><House /></SidebarMenuButton>
@@ -93,10 +102,15 @@ export function SpaceSidebar({ adminLinks = [], tagLinks = [] }: { adminLinks?: 
   return (
     <>
       <div className="w-14 shrink-0 md:hidden">
-        {!openMobile && <div className="fixed inset-y-0 left-0 z-20 h-dvh">{rail}</div>}
+        {!openMobile && (
+          <div className="fixed inset-y-0 left-0 z-20 h-dvh">
+            {rail}
+            {floatingToggle}
+          </div>
+        )}
       </div>
-      <Sidebar collapsible="icon" className="overflow-hidden">
-        <div className="flex h-full min-h-0">
+      <Sidebar collapsible="icon">
+        <div className="flex h-full min-h-0 overflow-hidden">
           {rail}
 
           <Sidebar collapsible="none" role="navigation" aria-label={panel === "account" ? "계정 메뉴" : `${title} 메뉴`}
@@ -136,6 +150,7 @@ export function SpaceSidebar({ adminLinks = [], tagLinks = [] }: { adminLinks?: 
             </SidebarFooter>}
           </Sidebar>
         </div>
+        {floatingToggle}
       </Sidebar>
     </>
   )
