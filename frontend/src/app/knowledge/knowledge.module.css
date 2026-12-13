@@ -1,9 +1,6 @@
 .map {
   position: relative;
   min-width: 0;
-  background-color: var(--card);
-  background-image: radial-gradient(var(--border) 1px, transparent 1px);
-  background-size: 20px 20px;
 }
 
 .svg {
@@ -17,7 +14,7 @@
 .svg g[data-note] { cursor: pointer; }
 .svg text {
   fill: var(--foreground);
-  stroke: var(--card);
+  stroke: var(--background);
   stroke-width: 4px;
   paint-order: stroke;
   font-size: 13px;

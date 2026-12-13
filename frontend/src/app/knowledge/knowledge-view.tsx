@@ -61,7 +61,7 @@ function MapView({ graph }: { graph: Graph }) {
     <header className="mb-6 flex items-center justify-between gap-4">
       <div><h1 className="space-page-title">지식그래프</h1><p className="mt-1 text-sm text-muted-foreground">노트 {points.length}개 · 연결 {graph.links.length}개</p></div>
     </header>
-    <div className="space-panel grid overflow-hidden @3xl:grid-cols-[minmax(0,1fr)_minmax(14rem,30%)]">
+    <div className="grid gap-6 @3xl:grid-cols-[minmax(0,1fr)_minmax(14rem,30%)]">
       <section className={styles.map} aria-label="노트 연결 지도">
         <svg viewBox="0 0 800 470" className={styles.svg} aria-label="노트를 선택해 연결 확인"
           onPointerDown={e => {
@@ -106,7 +106,7 @@ function MapView({ graph }: { graph: Graph }) {
           <Button size="icon" variant="ghost" aria-label="확대" onClick={() => setZoom(z => Math.min(6, z * 1.3))}><Plus size={17}/></Button>
         </div>
       </section>
-      <aside className="min-w-0 border-t p-4 @3xl:border-t-0 @3xl:border-l">
+      <aside className="min-w-0">
         {selected ? <>
           <div className="mb-2 flex items-center justify-between text-xs text-muted-foreground"><span>{selected.group}</span><Button size="icon" variant="ghost" aria-label="노트 목록으로" onClick={() => select("")}><X size={17}/></Button></div>
           <h2 className="text-lg leading-snug font-semibold break-words">{selected.title}</h2>
@@ -145,7 +145,7 @@ export default function KnowledgeView() {
   if (graph.data && !graph.isError) return <MapView graph={graph.data} />
   return <>
     <h1 className="space-page-title mb-6">지식그래프</h1>
-    <div className="space-panel p-5 text-sm text-muted-foreground">
+    <div className="text-sm text-muted-foreground">
       {graph.isError
         ? <p role="alert">{graph.error.message}</p>
         : <p role="status">그래프를 불러오는 중…</p>}
