@@ -119,3 +119,16 @@ Recovery records distinguish `open` (needs recovery), `resolved` (a successful c
 Provider overrides normally invalidate historical precision. For an independently verified transfer of the same security, an administrator may explicitly preserve **already validated** historical prices and re-fetch the replacement provider's available history. Legacy precision-0 records cannot use this option. The workflow requires a newly returned candle for the latest completed session, checks internal session gaps, and rebuilds both analysis categories. Quotes for overridden tickers come from the provider's confirmed candles, avoiding stale or reused symbols in the stock-list feed. The status banner reports the active collection target and the reviewed exclusions separately.
 
 For a ticker reassigned to another issuer, use the successor's identity and effective date when repairing historical rows, retain a verified database backup, and pause the old listing. Do not substitute the acquirer's prices for an acquired security. Current KIS master files are the authority for provider symbol syntax and supported venue codes; some TXSE listings use the provider's `AMS` code.
+
+## Private knowledge graph
+
+The site serves the password form at `/knowledge`. Its POST endpoint checks
+`KNOWLEDGE_PASSWORD_SHA256` (the hexadecimal SHA-256 of a randomly generated
+high-entropy passphrase) before reading `knowledge/graph.json` from the private
+Vercel Blob store. Connect the store to the production project to provide
+`BLOB_READ_WRITE_TOKEN`. Keep both the upload token and passphrase outside the vault.
+
+On the Mac, run `node frontend/scripts/sync-knowledge.mjs <vault> <checkpoint>`
+with the dedicated store token in the environment. The personal LaunchAgent runs
+this every two minutes at login. It uploads note titles, groups and resolved
+links on change. The checkpoint belongs outside the vault.

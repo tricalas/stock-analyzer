@@ -1,4 +1,4 @@
-import { ChartNoAxesCombined, History, List, Star, Target, TrendingUp } from "lucide-react"
+import { ChartNoAxesCombined, History, List, Network, Star, Target, TrendingUp } from "lucide-react"
 
 export const interests = [
   {
@@ -21,5 +21,12 @@ export const interests = [
         { title: "한국 시그널", href: "/signals/kr", icon: TrendingUp },
       ] },
     ],
+  },
+  {
+    title: "지식그래프",
+    href: "/knowledge",
+    description: "개인 보관함의 노트와 연결된 주제를 살펴보세요.",
+    icon: Network,
+    groups: [{ label: "지식저장소", links: [{ title: "지식그래프", href: "/knowledge", icon: Network }] }],
   },
 ]
