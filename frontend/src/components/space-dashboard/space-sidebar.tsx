@@ -57,7 +57,7 @@ export function SpaceSidebar({ adminLinks = [], tagLinks = [] }: { adminLinks?: 
     else setOpen(true)
   }
 
-  const railButton = "size-10! justify-center rounded-lg p-0! [&>svg]:size-5"
+  const railButton = "size-10 shrink-0 justify-center rounded-lg p-0 group-data-[collapsible=icon]:size-10! group-data-[collapsible=icon]:p-0! [&>svg]:size-5"
   const rail = (
     <Sidebar collapsible="none" role="navigation" aria-label="공간 탐색" className="w-14 shrink-0 items-center border-r border-sidebar-border py-2">
       <SidebarHeader>

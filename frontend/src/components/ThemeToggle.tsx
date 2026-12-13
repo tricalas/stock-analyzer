@@ -15,7 +15,7 @@ export default function ThemeToggle() {
 
   if (!mounted) {
     return (
-      <button className="p-2 rounded-lg bg-muted/50 w-10 h-10 cursor-pointer" aria-label="테마 전환">
+      <button className="grid size-10 place-items-center rounded-lg bg-muted/50 cursor-pointer" aria-label="테마 전환">
         <div className="w-5 h-5" />
       </button>
     );
@@ -24,7 +24,7 @@ export default function ThemeToggle() {
   return (
     <button
       onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-      className="group relative p-2 rounded-lg bg-muted/50 hover:bg-muted transition-all duration-300 hover:scale-105 cursor-pointer"
+      className="group relative grid size-10 place-items-center rounded-lg bg-muted/50 hover:bg-muted transition-all duration-300 hover:scale-105 cursor-pointer"
       aria-label="테마 전환"
     >
       <div className="relative w-5 h-5">
