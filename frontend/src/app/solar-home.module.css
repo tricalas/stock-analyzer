@@ -1,0 +1,207 @@
+.home {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  color: #f1f4fd;
+  background: #03050b;
+  --foreground: #f1f4fd;
+  --background: #0a1020;
+  --card: #111827;
+  --card-foreground: #edf3ff;
+  --muted: #192238;
+  --muted-foreground: #a2acc2;
+  --accent: #253048;
+  --accent-foreground: #edf3ff;
+  --input: #303a51;
+  --border: #273249;
+  --primary: #e8eeff;
+  --primary-foreground: #080c16;
+  --secondary: #222c42;
+  --secondary-foreground: #edf3ff;
+  --ring: #9daee0;
+  --space-x: 0px;
+  --space-y: 0px;
+  --space-scale: 1.05;
+}
+.space {
+  position: absolute;
+  inset: -3%;
+  z-index: -2;
+  pointer-events: none;
+  background: linear-gradient(90deg, #03050be8 0%, #03050b73 28%, #03050b0a 54%), radial-gradient(ellipse at 72% 44%, transparent 26%, #02040b90 95%), url('/solar/v2/cosmos.webp') center / cover no-repeat;
+  transform: translate3d(var(--space-x), var(--space-y), 0) scale(var(--space-scale));
+  will-change: transform;
+}
+.header {
+  height: 78px;
+  padding: 0 clamp(26px, 4.2vw, 76px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  position: relative;
+  z-index: 20;
+  flex-shrink: 0;
+  border-bottom: 1px solid #e1e7ff13;
+  background: #03050a27;
+}
+.brand { display: inline-flex; align-items: center; gap: 12px; font-size: 21px; font-weight: 700; letter-spacing: -.055em; white-space: nowrap; }
+.brandMark { color: #fbd29a; display: grid; place-items: center; width: 41px; height: 41px; border: 1px solid #eac99d40; border-radius: 50%; background: #eac99d0b; box-shadow: inset 0 0 15px #fbd29a09; }
+.navigation { display: flex; align-items: center; gap: 37px; margin-left: 55px; align-self: stretch; }
+.navigation a { display: flex; align-items: center; position: relative; color: #9ea9bc; font-size: 14px; font-weight: 500; transition: color .2s; }
+.navigation a:hover, .navigation .activeNav { color: #fff; }
+.activeNav::after { content: ''; position: absolute; height: 2px; background: #fbd29a; bottom: 0; left: 0; right: 0; box-shadow: 0 0 16px #fbd29ab0; }
+.headerActions { display: flex; align-items: center; gap: 16px; }
+.menuButton, .profileButton { display: flex; align-items: center; gap: 8px; background: transparent; color: #bdc5d6; border: 0; cursor: pointer; font-size: 13px; white-space: nowrap; min-height: 44px; }
+.menuButton:hover, .profileButton:hover { color: white; }
+.avatar { width: 35px; height: 35px; display: grid; place-items: center; background: #192437b9; color: #e2e9fb; border: 1px solid #ffffff20; border-radius: 50%; font-size: 14px; font-weight: 700; }
+.profileName { max-width: 120px; overflow: hidden; text-overflow: ellipsis; }
+.profileChevron { color: #8590aa; }
+.content { flex: 1 1 0; display: grid; grid-template-columns: minmax(0, 26%) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); align-items: stretch; gap: 10px; padding: 0 clamp(20px, 3.2vw, 60px); min-height: 0; min-width: 0; position: relative; }
+.intro { position: relative; z-index: 10; align-self: center; min-width: 0; padding: 12px 0; }
+.intro h1 { font-size: clamp(29px, 4.25vw, 77px); font-weight: 720; line-height: 1.12; letter-spacing: -.08em; margin: 0 0 27px; white-space: normal; word-break: keep-all; text-shadow: 0 3px 26px #0004; }
+.intro h1 span { color: #f5ce9d; background: linear-gradient(110deg, #fff6e7 0%, #f6cc91 68%, #f3a95c 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+.subtitle { color: #b0b9ca; font-size: clamp(14px, 1.1vw, 17px); line-height: 1.85; max-width: 330px; margin: 0 0 21px; word-break: keep-all; }
+.primaryLink { display: inline-flex; align-items: center; justify-content: space-between; gap: 25px; margin-top: 0; min-height: 49px; padding: 0 20px; border-radius: 8px; background: linear-gradient(115deg,#ffdfb4,#edb675); color: #211509; font-weight: 700; font-size: 14px; transition: background .2s, transform .2s, box-shadow .2s; box-shadow: 0 8px 28px #c9894423; }
+.primaryLink:hover { background: #ffe2bb; transform: translateY(-2px); box-shadow: 0 8px 32px #f0af5e50; }
+.system { position: relative; width: 100%; min-width: 0; height: 100%; min-height: 0; align-self: stretch; isolation: isolate; cursor: grab; touch-action: pan-y; user-select: none; overflow: hidden; border-radius: 0; }
+.system[data-dragging='true'] { cursor: grabbing; }
+.system:focus-visible { outline: 1px solid #a5bdec70; outline-offset: -2px; }
+.orbitCanvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
+.sun { position: absolute; left: 50%; top: 46%; width: 255px; height: 255px; transform: translate(-50%, -50%); display: grid; place-items: center; pointer-events: none; z-index: 1000; }
+.sunHalo { position: absolute; inset: -48%; border-radius: 50%; background: radial-gradient(circle, #ffa14f55 0%, #ff9d431f 31%, #e8792312 45%, #c6510800 70%); animation: breathe 7s ease-in-out infinite; }
+.sunImage { position: relative; display: block; width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 0 14px #ff9c5480) drop-shadow(0 0 34px #f6893a35); animation: sunLight 7s ease-in-out infinite; }
+.planetLink { position: absolute; display: flex; width: 80px; height: 80px; flex-direction: column; align-items: center; transform: translate(-50%, -50%); padding: 0; border: 0; cursor: pointer; color: inherit; text-decoration: none; background: transparent; -webkit-tap-highlight-color: transparent; z-index: 1001; }
+.planetVisual { width: 100%; height: 100%; display: grid; place-items: center; position: relative; transition: transform .3s cubic-bezier(.2,.8,.2,1), filter .3s; }
+.planetImage { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; filter: drop-shadow(0 0 16px color-mix(in srgb, var(--planet-accent) 24%, transparent)); }
+.planetFocusRing { position: absolute; inset: -7%; border: 1px solid var(--planet-accent); border-radius: 50%; opacity: 0; transform: scale(.91); transition: opacity .22s, transform .25s; box-shadow: 0 0 17px color-mix(in srgb, var(--planet-accent) 24%, transparent), inset 0 0 17px color-mix(in srgb, var(--planet-accent) 12%, transparent); pointer-events: none; }
+.planetFocusRing::before, .planetFocusRing::after { content: ''; position: absolute; top: 50%; left: -5px; width: 9px; height: 1px; background: var(--planet-accent); }
+.planetFocusRing::after { left: auto; right: -5px; }
+.planetLink:hover, .planetLink:focus-visible, .planetLink.selected { outline: none; z-index: 2500 !important; }
+.planetLink:hover .planetVisual, .planetLink:focus-visible .planetVisual { transform: scale(1.12); filter: brightness(1.15); }
+.planetLink.selected .planetVisual { transform: scale(1.17); filter: brightness(1.12); }
+.planetLink:hover .planetFocusRing, .planetLink:focus-visible .planetFocusRing, .planetLink.selected .planetFocusRing { opacity: .88; transform: scale(1); }
+.planetLabel { position: absolute; top: calc(100% + 4px); display: flex; flex-direction: column; align-items: center; gap: 3px; white-space: nowrap; padding: 6px 11px 7px; border: 1px solid #adc9fc1a; border-radius: 7px; background: #070d19db; backdrop-filter: blur(10px); box-shadow: 0 6px 20px #0005; transition: border-color .2s, background .2s; }
+.planetLink:hover .planetLabel, .planetLink:focus-visible .planetLabel, .planetLink.selected .planetLabel { border-color: color-mix(in srgb, var(--planet-accent) 68%, transparent); background: #111a2c; }
+.planetTitle { font-size: 14px; color: #f6f7ff; font-weight: 650; display: inline-flex; align-items: center; gap: 5px; letter-spacing: -.02em; }
+.labelDot { height: 5px; width: 5px; background: var(--planet-accent); border-radius: 50%; box-shadow: 0 0 8px var(--planet-accent); }
+.planetTitle svg { color: var(--planet-accent); opacity: .85; }
+.planetDescription { color: #a2aec5; font-size: 11px; line-height: 1.4; }
+.earth { width: 100px; height: 100px; left: 65%; top: 30%; }
+.mars { width: 63px; height: 63px; left: 33%; top: 48%; }
+.jupiter { width: 132px; height: 132px; left: 78%; top: 61%; }
+.saturn { width: 190px; height: 190px; left: 24%; top: 74%; }
+.saturn .planetLabel { top: 83%; }
+.saturn .planetFocusRing { inset: 10% -4%; }
+.sceneControls { position: absolute; right: 15px; top: 18px; display: flex; align-items: center; gap: 8px; z-index: 3000; cursor: default; }
+.resetButton, .zoomControls { height: 38px; display: flex; align-items: center; background: #07101dc9; border: 1px solid #c2d3f326; border-radius: 9px; backdrop-filter: blur(15px); }
+.resetButton { justify-content: center; width: 38px; color: #c8d3e7; cursor: pointer; }
+.zoomControls button { height: 36px; width: 35px; display: grid; place-items: center; border: 0; color: #d5e0f5; cursor: pointer; }
+.zoomControls button:disabled { opacity: .35; cursor: not-allowed; }
+.zoomControls output { font-size: 12px; font-weight: 600; color: #e2e9fa; width: 45px; text-align: center; font-variant-numeric: tabular-nums; }
+.resetButton:hover, .zoomControls button:hover:not(:disabled) { color: #fbd29a; background-color: #2330449e; }
+.sceneHint { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; align-items: center; gap: 7px; z-index: 3000; color: #afbbcf; font-size: 11px; white-space: nowrap; pointer-events: none; background: #070d17a0; padding: 7px 13px; border: 1px solid #a9bfe31a; border-radius: 18px; }
+.sceneHint span { width: 1px; height: 13px; background: #b7c8e345; margin: 0 3px; }
+.planetPanel { position: absolute; bottom: 52px; right: 16px; z-index: 3001; width: min(360px, calc(100% - 32px)); display: flex; gap: 14px; align-items: center; padding: 17px 25px 18px 14px; background: linear-gradient(135deg, #172438f0, #080f1bed); border: 1px solid color-mix(in srgb, var(--planet-accent) 45%, #202d40); border-radius: 14px; box-shadow: 0 22px 65px #0008, 0 0 24px color-mix(in srgb, var(--planet-accent) 10%, transparent); backdrop-filter: blur(18px); cursor: default; animation: panelIn .25s ease-out both; }
+.panelImage { width: 68px; flex-shrink: 0; }
+.panelImage img { width: 100%; height: auto; object-fit: contain; }
+.panelContent { min-width: 0; }
+.panelTitle { display: flex; align-items: center; gap: 7px; color: var(--planet-accent); margin-bottom: 5px; }
+.panelTitle h2 { color: #f6f8ff; font-size: 18px; font-weight: 700; line-height: 1.2; }
+.panelContent p { color: #aebbd0; font-size: 12px; line-height: 1.6; word-break: keep-all; }
+.panelLink { display: inline-flex; align-items: center; gap: 8px; color: #10121c; background: var(--planet-accent); font-size: 12px; font-weight: 700; padding: 8px 11px; margin-top: 10px; border-radius: 6px; transition: filter .2s; }
+.panelLink:hover { filter: brightness(1.18); }
+.panelClose { position: absolute; top: 10px; right: 10px; padding: 3px; display: grid; place-items: center; cursor: pointer; color: #aebbd0; }
+.panelClose:hover { color: #fff; }
+.footer { flex-shrink: 0; min-width: 0; display: flex; justify-content: space-between; gap: 24px; align-items: center; min-height: 65px; padding: 12px clamp(26px, 3.8vw, 70px); border-top: 1px solid #e1e7ff13; position: relative; z-index: 9; background: #03050a25; }
+.hint { color: #a2adc2; display: flex; align-items: center; gap: 7px; font-size: 12px; flex-shrink: 1; min-width: 0; }
+.hint svg { color: #f5cc95; }
+.tags { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.tagHeading { display: flex; align-items: center; gap: 5px; color: #a2adc2; font-size: 12px; flex-shrink: 0; }
+.tagLinks { display: flex; align-items: center; gap: 7px; overflow-x: auto; scrollbar-width: thin; }
+.tagLinks a { font-size: 12px; white-space: nowrap; color: #d5ddee; padding: 7px 11px; background: #c5d5ff0a; border: 1px solid #c5d5ff20; border-radius: 18px; transition: background .2s, border-color .2s; }
+.tagLinks a:hover { background: #c5d5ff1a; border-color: #c5d5ff55; }
+@keyframes breathe { 0%,100% { opacity: .72; transform: scale(.95); } 50% { opacity: 1; transform: scale(1.07); } }
+@keyframes sunLight { 0%,100% { filter: drop-shadow(0 0 14px #ff9c5460) drop-shadow(0 0 34px #f6893a30); } 50% { filter: drop-shadow(0 0 18px #ff9c54c0) drop-shadow(0 0 45px #f6893a50); } }
+@keyframes panelIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+@media (max-width: 1100px) {
+  .navigation { margin-left: 0; gap: 24px; }
+  .header { padding-inline: 24px; gap: 18px; }
+  .content { grid-template-columns: minmax(0, 25%) minmax(0, 1fr); padding-inline: 18px; }
+}
+/* Portrait layouts keep the entire stage below a compact intro, not beside it. */
+@media (max-width: 850px), (max-aspect-ratio: 5/4) {
+  .header { height: 60px; gap: 10px; padding: 0 16px; }
+  .brand { font-size: 18px; gap: 8px; }
+  .brandMark { width: 34px; height: 34px; }
+  .brandMark svg { width: 22px; }
+  .navigation { display: none; }
+  .menuButton span, .profileName, .profileChevron { display: none; }
+  .headerActions { gap: 14px; }
+  .content { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 0; padding: 0 9px; }
+  .intro { padding: 18px 8px 0; text-align: center; }
+  .intro h1 { font-size: clamp(29px, 5.1vw, 58px); margin: 0 0 8px; line-height: 1.12; }
+  .intro h1 br { display: none; }
+  .intro h1 span { margin-left: .16em; }
+  .subtitle { margin: 0 auto 12px; max-width: 100%; font-size: 13px; }
+  .primaryLink { min-height: 37px; padding: 0 14px; font-size: 12px; gap: 12px; }
+  .system { width: 100%; height: 100%; margin: 0; min-height: 0; }
+  .sceneControls { top: 8px; right: 6px; }
+  .sceneHint { bottom: 8px; }
+  .footer { min-height: 44px; padding: 9px 13px max(9px, env(safe-area-inset-bottom)); gap: 10px; }
+  .hint { font-size: 10px; }
+  .tags { max-width: 100%; }
+  .space { background-position: 55% center; }
+}
+@media (max-width: 600px) {
+  .header { padding-inline: 12px; }
+  .brand { font-size: 16px; }
+  .headerActions { gap: 8px; }
+  .intro { padding-top: 15px; }
+  .intro h1 { font-size: clamp(25px, 6.1vw, 36px); }
+  .subtitle { font-size: 11px; margin-bottom: 10px; }
+  .planetTitle { font-size: 11px; gap: 3px; }
+  .planetTitle svg { width: 11px; }
+  .labelDot { width: 4px; height: 4px; }
+  .planetDescription { font-size: 9px; }
+  .planetLabel { top: calc(100% + 2px); padding: 4px 6px; gap: 2px; }
+  .saturn .planetLabel { top: 84%; }
+  .sceneControls { top: 8px; right: 4px; transform: scale(.9); transform-origin: top right; gap: 5px; }
+  .planetPanel { bottom: 40px; right: 5px; width: calc(100% - 10px); gap: 9px; padding: 10px 23px 12px 10px; }
+  .panelImage { width: 52px; }
+  .panelTitle h2 { font-size: 16px; }
+  .footer { justify-content: center; min-height: 46px; }
+  .hint { display: none; }
+  .tags { width: 100%; justify-content: center; }
+  .tagHeading { font-size: 11px; }
+  .tagLinks a { font-size: 11px; padding: 5px 9px; }
+}
+@media (max-height: 640px) {
+  .header { height: 54px; }
+  .footer { min-height: 38px; padding-block: 6px; }
+  .intro { padding-block: 8px; }
+  .intro h1 { margin-bottom: 10px; }
+  .subtitle { margin-bottom: 8px; }
+  .sceneControls { top: 5px; }
+  .sceneHint { bottom: 5px; padding-block: 5px; }
+  .planetPanel { bottom: 35px; }
+}
+@media (max-height: 480px) {
+  .header { height: 46px; }
+  .footer { display: none; }
+  .intro h1 { font-size: clamp(24px, 3.4vw, 46px); }
+  .subtitle { display: none; }
+  .primaryLink { min-height: 32px; font-size: 11px; }
+  .planetPanel .panelContent p { display: none; }
+  .planetPanel { padding-block: 8px; }
+  .panelImage { width: 42px; }
+}
+@media (prefers-reduced-motion: reduce) { .sunHalo, .sunImage, .planetPanel { animation: none; } .planetVisual, .planetLabel, .planetFocusRing, .primaryLink { transition: none; } }

@@ -14,7 +14,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Tricalas Space",
+  title: "Tricalas공간",
   description: "관심이 닿는 곳을 모아두는 개인 공간.",
 };
 
