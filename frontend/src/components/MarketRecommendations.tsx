@@ -4,7 +4,7 @@ import { marketName, marketMoney, type Market } from '@/lib/market';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowUpRight, BarChart3, CalendarDays, Check, Star } from 'lucide-react';
+import { ArrowUpRight, BarChart3, CalendarDays, Star } from 'lucide-react';
 import AppLayout from '@/components/AppLayout';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -13,12 +13,16 @@ import { getNaverChartUrl } from '@/lib/naverStock';
 
 const percent = (value: number) => `${value > 0 ? '+' : ''}${value.toFixed(2)}%`;
 
+function elapsed(sessions: number) {
+  return sessions === 0 ? '기준일 돌파' : `${sessions}거래일 경과`;
+}
+
 function Pick({ item }: { item: WeeklyPick }) {
   return (
-    <article className="space-panel p-4 sm:p-5 space-y-4" aria-label={`${item.rank}위 ${item.name}`}>
+    <article className="space-panel p-4 sm:p-5 space-y-4" aria-label={item.rank ? `${item.rank}위 ${item.name}` : item.name}>
       <div className="flex justify-between items-start gap-3">
         <div className="flex gap-3 min-w-0">
-          <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted font-semibold tabular-nums">{item.rank}</span>
+          {item.rank && <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted font-semibold tabular-nums">{item.rank}</span>}
           <div className="min-w-0 space-y-1">
             {item.is_archived ? <h3 className="font-semibold">{item.name}</h3> : <h3 className="font-semibold"><Link className="hover:underline" href={`/signals/${item.market === 'KR' ? 'kr/' : ''}${item.stock_id}`}>{item.name}</Link></h3>}
             <p className="text-xs text-muted-foreground">{item.symbol} · {item.exchange ?? marketName(item.market)}</p>
@@ -30,30 +34,26 @@ function Pick({ item }: { item: WeeklyPick }) {
         </div>
       </div>
       <div className="flex gap-2 flex-wrap text-xs">
-        <span className="rounded-md bg-muted px-2 py-1">매수 신호 {item.signal_count}종류</span>
+        <span className="rounded-md bg-muted px-2 py-1">{item.pattern.breakout_date} 첫 상향 돌파 · {elapsed(item.pattern.sessions_since_breakout)}</span>
         {item.weekly_status === 'new' && <span className="rounded-md bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 px-2 py-1">전주 대비 신규 선정</span>}
         {item.weekly_status === 'continuing' && <span className="rounded-md bg-muted px-2 py-1">전주에도 선정</span>}
         {item.is_archived && <span className="rounded-md bg-muted px-2 py-1">보관 기록</span>}
       </div>
       <div className="grid grid-cols-2 gap-3 rounded-lg bg-muted/40 p-3 text-sm">
-        <div><p className="text-xs text-muted-foreground mb-1">200일선 이격</p><p className="font-medium tabular-nums">{percent(item.ma200_distance)}</p></div>
-        <div><p className="text-xs text-muted-foreground mb-1">90일선 이격</p><p className="font-medium tabular-nums">{percent(item.ma90_distance)}</p></div>
+        <div><p className="text-xs text-muted-foreground mb-1">고점 → 저점 하락률</p><p className="font-medium tabular-nums">{percent(item.pattern.decline_percent)}</p></div>
+        <div><p className="text-xs text-muted-foreground mb-1">기준일 90일선 이격</p><p className="font-medium tabular-nums">{percent(item.ma90_distance)}</p></div>
       </div>
-      <div className="rounded-lg border p-3 space-y-2 text-xs leading-relaxed" aria-label="필수 패턴 검증">
-        <p className="font-medium">하락 → 회복·안착 → 조정 → 횡보</p>
-        <p>고점 {item.pattern.peak_date} · {marketMoney(item.pattern.peak_price, item.market)} → 저점 {item.pattern.low_date} · {marketMoney(item.pattern.low_price, item.market)}</p>
-        <p>이전 하락 <strong>{percent(item.pattern.decline_percent)}</strong> · 저점 대비 현재 <strong>{percent(item.pattern.rebound_percent)}</strong></p>
-        <p>200일선 위 20거래일 연속 · {item.pattern.recovery_start} ~ {item.pattern.recovery_end}</p>
-        <p>회복 후 고점 대비 조정 {percent(item.pattern.pullback_percent)} · 고점 {item.pattern.pullback_peak_date}</p>
-        <p>횡보 {item.pattern.consolidation_start} ~ {item.pattern.consolidation_end} · 90일선 ±3% 안 {item.pattern.near_sessions}/10일</p>
-        <p>10일 종가 범위 {item.pattern.range_percent.toFixed(2)}% · 시작 대비 {percent(item.pattern.drift_percent)}</p>
-      </div>
-      <div className="space-y-2">
-        <p className="text-xs font-medium text-muted-foreground">선정 근거 · 최근 5거래일</p>
-        {item.signals.map(signal => <div className="flex items-start justify-between gap-3 text-sm" key={signal.strategy}>
-          <span className="flex items-start gap-1.5"><Check className="size-3.5 shrink-0 mt-0.5 text-emerald-600 dark:text-emerald-400" />{signal.label}</span>
-          <span className="text-xs text-muted-foreground shrink-0 tabular-nums">{signal.date}</span>
-        </div>)}
+      <div className="rounded-lg border p-3 space-y-2 text-xs leading-relaxed" aria-label="선정 근거">
+        <p className="font-medium">고점 → 저점 → 90일선 첫 돌파</p>
+        <p>고점 {item.pattern.peak_date} · {marketMoney(item.pattern.peak_price, item.market)} ({item.pattern.peak_sessions}거래일 최고 종가)</p>
+        <p>저점 {item.pattern.low_date} · {marketMoney(item.pattern.low_price, item.market)}</p>
+        <p>저점 이후 {item.pattern.sessions_since_low}거래일 만에 첫 돌파</p>
+        <p>돌파일 종가 {marketMoney(item.pattern.breakout_price, item.market)} · 당시 90일선 {marketMoney(item.pattern.breakout_ma90, item.market)}</p>
+        <p>돌파 당시 90일선 이격 {percent(item.pattern.breakout_distance)} · 돌파 후 등락 {percent(item.pattern.change_since_breakout)}</p>
+        <p>기준일 90일선 {marketMoney(item.pattern.ma90, item.market)}</p>
+        {item.pattern.peak_sessions < 252 && (
+          <p className="text-muted-foreground">252거래일보다 짧은 이력에서도 30% 이상 하락을 확인했습니다.</p>
+        )}
       </div>
       <div className="border-t pt-3 flex flex-wrap justify-between gap-2 text-xs text-muted-foreground">
         <span>20일 평균 거래대금 {marketMoney(item.average_turnover, item.market, true)}</span>
@@ -67,18 +67,44 @@ function Pick({ item }: { item: WeeklyPick }) {
   );
 }
 
+function SignalList({ items }: { items: WeeklyPick[] }) {
+  const groups = [
+    { label: '이번 주 추천', items: items.filter(item => item.rank !== null) },
+    { label: '최근 5거래일의 다른 첫 돌파', items: items.filter(item => item.rank === null && item.pattern.sessions_since_breakout < 5) },
+    { label: '이전 첫 돌파 · 5~19거래일 경과', items: items.filter(item => item.pattern.sessions_since_breakout >= 5) },
+  ];
+  return groups.map(group => group.items.length > 0 && (
+    <section key={group.label} className="space-y-3">
+      <h2 className="font-semibold">{group.label} <span className="text-muted-foreground text-sm">{group.items.length}종목</span></h2>
+      <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-4">
+        {group.items.map(item => item.rank !== null ? <Pick key={item.stock_id} item={item} /> : (
+          <details key={item.stock_id} className="space-panel self-start">
+            <summary className="cursor-pointer p-4 text-sm">
+              <span className="font-medium">{item.name} · {item.symbol}</span>
+              <span className="mt-2 block text-xs text-muted-foreground">{item.pattern.breakout_date} · {elapsed(item.pattern.sessions_since_breakout)}</span>
+              <span className="mt-1 block text-xs tabular-nums">돌파 후 {percent(item.pattern.change_since_breakout)} · 90일선 이격 {percent(item.ma90_distance)}</span>
+            </summary>
+            <Pick item={item} />
+          </details>
+        ))}
+      </div>
+    </section>
+  ));
+}
+
 export default function MarketRecommendations({ market }: { market: Market }) {
   const [selectedWeek, setSelectedWeek] = useState('');
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
-  const weeks = useQuery({ queryKey: ['recommendation-weeks', 'pattern-v2', market], queryFn: async () => {
+  const weeks = useQuery({ queryKey: ['recommendation-weeks', 'ma90-first-breakout-v3', market], queryFn: async () => {
     const response = await stockApi.getRecommendationWeeks(market);
     if (market === 'KR' && response.market !== market) throw new Error('한국 주간 추천 API가 준비되지 않았습니다.');
+    if (response.weeks.some(week => week.methodology !== 'ma90-first-breakout-v3')) throw new Error('새 주간 추천 API가 준비되지 않았습니다.');
     return response;
   }, refetchInterval: 60000 });
   const week = selectedWeek || weeks.data?.weeks[0]?.week_end || '';
-  const result = useQuery({ queryKey: ['weekly-recommendations', 'pattern-v2', market, week, search], enabled: !!week,
-    queryFn: () => stockApi.getRecommendations({ market, week_end: week, search }), refetchInterval: 60000 });
+  const result = useQuery({ queryKey: ['weekly-recommendations', 'ma90-first-breakout-v3', market, week, search], enabled: !!week,
+    queryFn: () => stockApi.getRecommendations({ market, week_end: week, search, include_history: true }), refetchInterval: 60000 });
   useEffect(() => { const timer = setTimeout(() => setSearch(searchInput.trim()), 250); return () => clearTimeout(timer); }, [searchInput]);
   const report = result.data?.report;
   const failed = weeks.error || result.error;
@@ -88,8 +114,8 @@ export default function MarketRecommendations({ market }: { market: Market }) {
       <div className="space-y-6">
         <div className="space-y-2">
           <h1 className="space-page-title flex gap-2 items-center"><Star className="size-5" />{marketName(market)} 주간 추천</h1>
-          <p className="text-sm text-muted-foreground">30% 이상 하락 후 200일선 위에 안착했다가, 90일선 근처에서 횡보하는 {marketName(market)} 종목을 찾습니다. 같은 저점 대비 현재 20% 이상 상승해야 합니다.</p>
-          <p className="text-sm text-muted-foreground">필수 패턴과 최근 5거래일 매수 신호를 모두 갖춘 종목을 최대 10개 선정합니다. 매주 마지막 거래일의 수집·검증 완료 후 발행하고 기록을 보관합니다.</p>
+          <p className="text-sm text-muted-foreground">고점에서 30% 이상 하락한 뒤 저점 이후 처음으로 90일선을 상향 돌파한 종목을 최근 20거래일까지 보여줍니다.</p>
+          <p className="text-sm text-muted-foreground">최근 5거래일에 돌파하고 기준일 종가가 90일선 ±3% 이내인 종목 중 최대 10개를 주간 추천으로 선정합니다.</p>
         </div>
         <div className="space-panel p-4 space-y-4">
           <div className="flex flex-wrap gap-3 items-center">
@@ -104,30 +130,31 @@ export default function MarketRecommendations({ market }: { market: Market }) {
           </div>
           {report && <>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              {[['90일선 근처 횡보', report.sideways_count], ['필수 패턴 충족', report.pattern_count], ['매수 신호 보유', report.candidate_count], ['이번 주 선정', report.selected_count]].map(([label, value]) => <div key={label} className="rounded-lg bg-muted/50 p-3"><p className="text-xs text-muted-foreground">{label}</p><p className="font-semibold text-xl mt-1 tabular-nums">{value}<span className="text-xs font-normal ml-1">종목</span></p></div>)}
+              {[['20거래일 내 상향 돌파', report.breakout_count], ['30% 하락 후 첫 돌파', report.candidate_count], ['최근 5거래일 · ±3% 이내', report.near_count], ['이번 주 선정', report.selected_count]].map(([label, value]) => <div key={label} className="rounded-lg bg-muted/50 p-3"><p className="text-xs text-muted-foreground">{label}</p><p className="font-semibold text-xl mt-1 tabular-nums">{value}<span className="text-xs font-normal ml-1">종목</span></p></div>)}
             </div>
             <div className="text-xs text-muted-foreground space-y-1 leading-relaxed">
               <p>가격·신호 기준일 {report.week_end} · 발행 {new Date(`${report.published_at}Z`).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' })} (한국)</p>
-              <p>전체 등록 {report.target_count}개 · 횡보 후보 중 451일 이력 부족 {report.insufficient_count}개 · 일봉 누락 {report.missing_count}개 · 가격 검증 제외 {report.invalid_count}개 · 정밀도 대기 {report.unverified_count}개</p>
-              {report.previous_week_end ? <p>전주 대비 신규는 {report.previous_week_end} 기준 추천 목록과 비교합니다.</p> : <p>같은 패턴 기준의 전주 발행 기록이 없어 신규·유지 구분을 표시하지 않습니다.</p>}
+              <p>전체 등록 {report.target_count}개 · 이력 부족으로 판정 보류 {report.insufficient_count}개 · 일봉 누락 {report.missing_count}개 · 가격 검증 제외 {report.invalid_count}개 · 정밀도 대기 {report.unverified_count}개</p>
+              {report.previous_week_end ? <p>전주 대비 신규는 {report.previous_week_end} 기준 추천 목록과 비교합니다.</p> : <p>같은 선정 기준의 전주 발행 기록이 없어 신규·유지 구분을 표시하지 않습니다.</p>}
               {!!result.data?.hidden_count && <p>내 제외·에러·삭제 태그에 따라 {result.data.hidden_count}개를 숨겼습니다. 저장된 순위는 유지됩니다.</p>}
             </div>
           </>}
-          {weeks.data?.history_preparation && !report && <p className="text-sm text-muted-foreground">패턴 검증에 필요한 과거 일봉을 준비하고 있습니다. 수집과 재검증이 끝나면 표시됩니다.</p>}
+          {weeks.data?.history_preparation && !report && <p className="text-sm text-muted-foreground">돌파 전 고점을 확인하기 위한 과거 일봉을 준비하고 있습니다. 수집과 재검증이 끝나면 표시됩니다.</p>}
           {weeks.data && weeks.data.weeks[0]?.week_end !== weeks.data.expected_week_end && <p className="text-sm text-amber-600 dark:text-amber-400">{weeks.data.expected_week_end} 기준 추천은 수집과 검증 완료 후 발행됩니다.</p>}
         </div>
         <details className="space-panel p-4 text-sm">
           <summary className="font-medium cursor-pointer">선정 기준과 순위는 어떻게 정하나요?</summary>
           <div className="pt-3 space-y-2 text-muted-foreground leading-relaxed">
-            <p>최근 252거래일 안에서 고점 대비 30% 이상 하락하고 저점이 당시 200일선 아래였는지 확인합니다. 같은 하락 구간의 최저 종가보다 현재 종가가 20% 이상 높아야 합니다.</p>
-            <p>저점 이후 당시 200일선 위에 종가가 20거래일 연속 유지된 구간이 있어야 합니다. 그 구간 이후의 고점에서 조정을 받고 최근 10거래일 동안 횡보해야 합니다.</p>
-            <p>현재 종가는 90일선 ±3% 이내이고, 최근 10거래일 중 8일 이상 당시 90일선 ±3% 안에 있어야 합니다. 10일 최고·최저 종가 범위는 최저 종가 대비 8% 이내, 시작 종가 대비 현재 등락은 ±3% 이내입니다.</p>
-            <p>패턴 통과 후 최근 5거래일의 20/60일 골든크로스·90일선 상향 돌파·하락 추세선 돌파 중 하나 이상을 확인합니다. 신호 종류 수 → 최근 신호일 → 20일 평균 거래대금 → 티커 순으로 최대 10개를 선정합니다. 조건 미달 종목으로 채우지 않습니다.</p>
-            <p>모든 가격 판정은 확정 종가 기준입니다. 과거 시점의 이동평균선 계산을 포함해 451거래일을 검증하며, 이전 기준의 추천 기록과 구분해 보관합니다.</p>
+            <p>기준일을 포함해 최근 20거래일 중 전날 종가가 전날 90일선 아래이고 당일 종가가 당일 90일선 위인 날을 찾습니다. 선과 같은 가격은 돌파로 세지 않습니다.</p>
+            <p>돌파일까지 최근 252거래일의 최고 종가와 그 이후의 최저 종가를 비교합니다. 고점에서 저점까지 30% 이상 하락한 이력이 있으면 돌파일에 하락폭이 줄어도 됩니다.</p>
+            <p>저점부터 돌파 전날까지 종가가 해당일의 90일선을 한 번도 넘지 않아야 합니다. 같은 저점 이후 여러 번 돌파했다면 첫 돌파만 인정합니다. 90일선이 하락 중이어도 포함합니다.</p>
+            <p>첫 돌파 기록은 이후 주가가 90일선에서 멀어져도 남습니다. 주간 추천에만 최근 5거래일과 기준일 90일선 ±3% 조건을 적용합니다. 경과일은 돌파일을 0일로 계산합니다.</p>
+            <p>최소 95거래일의 확정 일봉과 저점부터의 90일선이 필요합니다. 110거래일 미만이면 돌파를 확인할 수 있는 기간만 검사합니다. 고점 확인 기간이 252거래일보다 짧아도 확보한 종가로 하락폭과 첫 돌파를 모두 확인할 수 있으면 포함합니다.</p>
+            <p>돌파일이 최근인 순서로 정렬하고, 같은 날에는 20일 평균 거래대금이 큰 종목을 우선합니다. 거래대금도 같으면 종목 코드순입니다. 추천 순위 밖의 종목도 첫 돌파 기록에서 조회할 수 있습니다.</p>
             <p>일변동성은 최근 20거래일 종가 등락률의 표준편차입니다. 원본 종가로 계산한 기술적 후보이며, 순위는 예상 수익률이나 성공 확률을 뜻하지 않습니다. 차트와 상세 분석은 현재 데이터를 엽니다.</p>
           </div>
         </details>
-        {loading ? <div className="py-16 text-center text-muted-foreground text-sm">주간 추천을 불러오는 중...</div> : failed ? <div className="rounded-xl border p-8 text-center space-y-3"><p>주간 추천을 불러오지 못했습니다.</p><Button variant="outline" onClick={() => { weeks.refetch(); result.refetch(); }}>다시 시도</Button></div> : result.data?.items.length ? <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-4">{result.data.items.map(item => <Pick key={item.stock_id} item={item} />)}</div> : <div className="rounded-xl border p-8 text-center space-y-2"><p className="font-medium">{search ? '검색 결과가 없습니다' : !report ? '첫 주간 추천 발행을 기다리고 있습니다' : report.selected_count === 0 ? '이번 주 모든 조건을 충족하는 종목이 없습니다' : '내 필터에 따라 표시할 종목이 없습니다'}</p><p className="text-sm text-muted-foreground">{!report ? '완료된 주의 가격과 시그널을 검증한 뒤 자동으로 표시합니다.' : '다른 주를 선택하거나 검색 조건을 확인해주세요.'}</p></div>}
+        {loading ? <div className="py-16 text-center text-muted-foreground text-sm">주간 추천을 불러오는 중...</div> : failed ? <div className="rounded-xl border p-8 text-center space-y-3"><p>주간 추천을 불러오지 못했습니다.</p><Button variant="outline" onClick={() => { weeks.refetch(); result.refetch(); }}>다시 시도</Button></div> : result.data?.items.length ? <SignalList items={result.data.items} /> : <div className="rounded-xl border p-8 text-center space-y-2"><p className="font-medium">{search ? '검색 결과가 없습니다' : !report ? '첫 주간 추천 발행을 기다리고 있습니다' : report.candidate_count === 0 ? '최근 20거래일에 조건을 충족한 첫 돌파가 없습니다' : '내 필터에 따라 표시할 종목이 없습니다'}</p><p className="text-sm text-muted-foreground">{!report ? '완료된 주의 가격과 시그널을 검증한 뒤 자동으로 표시합니다.' : '다른 주를 선택하거나 검색 조건을 확인해주세요.'}</p></div>}
       </div>
     </AppLayout>
   );

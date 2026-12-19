@@ -149,8 +149,8 @@ export interface WeeklyReport {
   previous_week_end: string | null;
   target_count: number;
   evaluated_count: number;
-  sideways_count: number;
-  pattern_count: number;
+  near_count: number;
+  breakout_count: number;
   invalid_count: number;
   candidate_count: number;
   selected_count: number;
@@ -161,14 +161,13 @@ export interface WeeklyReport {
 
 export interface WeeklyPick {
   stock_id: number;
-  rank: number;
+  rank: number | null;
   symbol: string;
   name: string;
   market: string;
   exchange: string | null;
   naver_symbol: string | null;
   close_price: number;
-  ma200_distance: number;
   ma90_distance: number;
   signal_count: number;
   latest_signal_date: string;
@@ -178,12 +177,20 @@ export interface WeeklyPick {
   weekly_status: 'new' | 'continuing' | 'uncompared';
   is_archived: boolean;
   pattern: {
-    peak_date: string; peak_price: number; low_date: string; low_price: number;
-    decline_percent: number; rebound_percent: number; low_ma200: number;
-    recovery_start: string; recovery_end: string; above_ma200_sessions: number;
-    pullback_peak_date: string; pullback_peak_price: number; pullback_percent: number;
-    consolidation_start: string; consolidation_end: string;
-    near_sessions: number; range_percent: number; drift_percent: number;
+    peak_date: string;
+    peak_price: number;
+    peak_sessions: number;
+    low_date: string;
+    low_price: number;
+    sessions_since_low: number;
+    sessions_since_breakout: number;
+    breakout_distance: number;
+    change_since_breakout: number;
+    decline_percent: number;
+    breakout_date: string;
+    breakout_price: number;
+    breakout_ma90: number;
+    ma90: number;
   };
 }
 
@@ -403,7 +410,7 @@ export const stockApi = {
     (await api.get<Ma90SnapshotResponse>(`/api/ma${period}/snapshots`, { params })).data,
 
   getRecommendationWeeks: async (market: string) => (await api.get<{ market: string; weeks: WeeklyReport[]; expected_week_end: string; history_preparation: { status: string; stage: string } | null }>('/api/recommendations/weeks', { params: { market } })).data,
-  getRecommendations: async (params: { market: string; week_end?: string; search?: string }) =>
+  getRecommendations: async (params: { market: string; week_end?: string; search?: string; include_history?: boolean }) =>
     (await api.get<WeeklyRecommendationResponse>('/api/recommendations', { params })).data,
 
   getMa90Dates: async () => (await api.get<{ dates: MaSnapshot[]; expected_session: string }>('/api/ma90/dates')).data,

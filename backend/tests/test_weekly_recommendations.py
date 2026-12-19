@@ -1,12 +1,12 @@
-"""Ordered recovery patterns, close boundaries, source gating and immutable personal views."""
+"""MA90 breakouts, close boundaries, source gating and immutable personal views."""
 import test_regressions as fixtures
 from datetime import date,datetime,timedelta
 from unittest.mock import patch
-from app.models import (Stock,StockPriceHistory,StockSignal,PipelineRun,PipelineItem,TaskProgress,
-    WeeklyPatternReport,WeeklyPatternItem,WeeklyRecommendation,StockTag,StockTagAssignment)
+from app.models import (Stock,StockPriceHistory,StockSignal,PipelineRun,PipelineItem,
+    WeeklyBreakoutReport,WeeklyPatternReport,StockTag,StockTagAssignment)
 from app.freshness import session_close
-from app.weekly_recommendations import (completed_week_session,screening_sessions,pattern_evidence,
-    candidate_evidence,ensure_weekly_report,schedule_pattern_history,consolidation,ranking_key,PARAMETERS)
+from app.weekly_recommendations import (completed_week_session,screening_sessions,
+    candidate_evidence,ensure_weekly_report,schedule_pattern_history,ranking_key,weekly_eligible,METHODOLOGY,HISTORY_SESSIONS)
 
 
 class WeeklyRecommendations(fixtures.Regressions):
@@ -14,25 +14,21 @@ class WeeklyRecommendations(fixtures.Regressions):
     now=datetime(2026,12,12,1)
 
     def ready(self):
-        days=screening_sessions(self.day);closes=[100.]*451
-        for i in range(199,230):closes[i]=110+(i-199)*40/30
-        for i in range(230,261):closes[i]=148-(i-230)*58/30
-        for i in range(261,282):closes[i]=92+(i-261)*33/20
-        for i in range(282,400):closes[i]=125
-        for i in range(400,441):closes[i]=115
-        for i in range(441,451):closes[i]=119
-        closes[-1]=121
+        days=screening_sessions(self.day)
+        closes=[100.]*len(days)
+        closes[-162:-157]=[120,140,150,130,110]
+        closes[-2:]=[99,101]
         rows=[StockPriceHistory(stock_id=self.stock.id,date=d,open_price=c,high_price=c+1,low_price=c-1,
             close_price=c,volume=1000,updated_at=session_close(d)+timedelta(minutes=1)) for d,c in zip(days,closes)]
         self.db.add_all(rows)
-        self.stock.history_records_count=451;self.stock.history_lookback_days=730
+        self.stock.history_records_count=HISTORY_SESSIONS;self.stock.history_lookback_days=730
         run=PipelineRun(id='pattern-source',session_date=self.day,status='partial',stage='completed',days=730,
             completed_at=self.now-timedelta(hours=1));self.db.add(run);self.db.commit()
         return {r.date:r for r in rows},run
 
     def publish(self):
         self.assertTrue(ensure_weekly_report(self.db,now=self.now));self.db.commit()
-        return self.db.get(WeeklyPatternReport,self.day)
+        return self.db.get(WeeklyBreakoutReport,('US',self.day))
 
     def get(self,user=None,**params):
         r=self.client.get('/api/recommendations',params=params,headers=self.headers(user))
@@ -44,7 +40,7 @@ class WeeklyRecommendations(fixtures.Regressions):
         self.assertFalse(ensure_weekly_report(self.db, now=self.now, market='KR'))
         self.assertIsNone(self.get(market='KR')['report'])
         kr = Stock(symbol='005930', name='삼성전자', market='KR', exchange='KOSPI',
-                   collection_rank=1, history_precision_version=1, is_active=True, history_records_count=451)
+                   collection_rank=1, history_precision_version=1, is_active=True, history_records_count=HISTORY_SESSIONS)
         self.db.add_all([kr, PipelineRun(id='kr-source', market='KR', session_date=self.day,
             status='completed', stage='completed', completed_at=self.now)])
         self.db.flush()
@@ -61,7 +57,7 @@ class WeeklyRecommendations(fixtures.Regressions):
         picks = self.get(market='KR')['items']
         self.assertEqual([(p['symbol'], p['market']) for p in picks], [('005930', 'KR')])
         sessions = screening_sessions(self.day, market='KR')
-        self.assertEqual(len(sessions),451)
+        self.assertEqual(len(sessions),HISTORY_SESSIONS)
         self.assertNotIn(date(2026,6,3),sessions)
         self.assertNotIn(date(2026,7,17),sessions)
         kr_close = datetime(2026,12,11,7)
@@ -76,16 +72,16 @@ class WeeklyRecommendations(fixtures.Regressions):
                             (datetime(2026,12,14,23),self.day),(datetime(2026,12,24,20),date(2026,12,24))]:
             self.assertEqual(completed_week_session(now),expected)
 
-    def test_ordered_pattern_has_actual_historical_means_and_same_bottom(self):
-        prices,_=self.ready();status,p=pattern_evidence(prices,self.day);self.assertEqual(status,'matched')
-        self.assertEqual(p['decline_percent'],-40);self.assertAlmostEqual(p['rebound_percent'],(121/90-1)*100)
-        self.assertLess(p['peak_date'],p['low_date']);self.assertLess(p['low_date'],p['recovery_start'])
-        self.assertLess(p['recovery_end'],p['consolidation_start']);self.assertLessEqual(p['recovery_end'],p['pullback_peak_date'])
-        days=screening_sessions(self.day)
-        start=days.index(date.fromisoformat(p['recovery_start']));end=days.index(date.fromisoformat(p['recovery_end']))
-        self.assertEqual(end-start+1,20)
-        for i in range(start,end+1):self.assertGreater(prices[days[i]].close_price,sum(prices[d].close_price for d in days[i-199:i+1])/200)
-        self.assertEqual(p['near_sessions'],10)
+    def test_only_ma90_cross_and_decline_are_needed(self):
+        prices,_=self.ready()
+        status,item=candidate_evidence(prices,self.day)
+        self.assertEqual(status,'matched')
+        self.assertEqual(item['pattern']['peak_sessions'],252)
+        self.assertEqual(item['pattern']['peak_price'],150)
+        self.assertAlmostEqual(item['pattern']['decline_percent'],(99/150-1)*100)
+        self.assertEqual(item['pattern']['breakout_ma90'],100)
+        self.assertAlmostEqual(item['ma90_distance'],1)
+        self.assertEqual([s['strategy'] for s in item['signals']],['ma_breakout_up'])
 
     def test_future_bars_and_mutable_signal_table_do_not_change_evidence(self):
         prices,_=self.ready();before=candidate_evidence(prices,self.day)
@@ -93,56 +89,151 @@ class WeeklyRecommendations(fixtures.Regressions):
         self.db.add(StockSignal(stock_id=self.stock.id,signal_type='buy',signal_date=date(2026,12,14),signal_price=999,strategy_name='golden_cross'))
         self.db.commit();self.assertEqual(candidate_evidence(prices,self.day),before)
 
-    def test_nineteen_day_recovery_streaks_never_count_as_twenty(self):
-        prices,_=self.ready();days=screening_sessions(self.day)
-        for i in range(280,441,20):self.change_close(prices[days[i]],100)
-        self.assertIsNotNone(consolidation([prices[d].close_price for d in days]))
-        self.assertEqual(pattern_evidence(prices,self.day)[0],'no_pattern')
+    def test_strict_upward_cross_required(self):
+        prices,_=self.ready()
+        days=screening_sessions(self.day)
+        for previous,current in [(101,99),(100,101),(99,99),(99,8899/89)]:
+            self.change_close(prices[days[-2]],previous)
+            self.change_close(prices[days[-1]],current)
+            self.assertEqual(candidate_evidence(prices,self.day)[0],'no_breakout')
 
-    def test_30_percent_decline_and_20_percent_rebound_are_required(self):
-        prices,_=self.ready();days=screening_sessions(self.day)
-        # No 30% decline anywhere in the search window.
-        for d in days:self.change_close(prices[d],max(110,prices[d].close_price))
-        self.assertNotEqual(pattern_evidence(prices,self.day)[0],'matched')
-        # Preserve the large decline but keep current price less than 20% off the bottom.
-        prices,_=self.reset_fixture()
-        for d in days[-99:]:self.change_close(prices[d],100)
-        self.assertIsNotNone(consolidation([prices[d].close_price for d in days]))
-        self.assertNotEqual(pattern_evidence(prices,self.day)[0],'matched')
+    def test_weekly_and_history_windows_count_trading_sessions_inclusively(self):
+        prices,_=self.ready()
+        days=screening_sessions(self.day)
+        for offset in (-5,-6,-20,-21):
+            for d in days[-22:]:self.change_close(prices[d],99)
+            self.change_close(prices[days[offset]],101)
+            status,item=candidate_evidence(prices,self.day)
+            if offset==-21:
+                self.assertEqual(status,'no_breakout')
+                continue
+            self.assertEqual(status,'matched')
+            self.assertEqual(item['latest_signal_date'],days[offset])
+            self.assertEqual(item['pattern']['sessions_since_breakout'],-offset-1)
+            self.assertLess(item['ma90_distance'],0)
+            self.assertEqual(weekly_eligible(item),offset==-5)
 
-    def reset_fixture(self):
-        self.db.query(StockPriceHistory).delete();self.db.query(PipelineRun).delete();self.db.commit()
-        return self.ready()
+    def test_older_signal_stays_in_history_after_price_moves_away(self):
+        prices,_=self.ready()
+        days=screening_sessions(self.day)
+        self.change_close(prices[days[-13]],97)
+        self.change_close(prices[days[-12]],104)
+        for d in days[-11:]:self.change_close(prices[d],111)
+        self.db.commit()
+        report=self.publish()
+        self.assertEqual((report.candidate_count,report.near_count,report.selected_count),(1,0,0))
+        self.assertEqual(self.get()['items'],[])
+        item=self.get(include_history=True)['items'][0]
+        self.assertIsNone(item['rank'])
+        self.assertEqual(item['pattern']['sessions_since_breakout'],11)
+        self.assertAlmostEqual(item['pattern']['change_since_breakout'],(111/104-1)*100)
+        self.assertGreater(item['ma90_distance'],3)
+        self.assertEqual(self.get(include_history=True,search='other')['total'],0)
+        self.change_close(prices[self.day],120)
+        self.db.commit()
+        self.assertEqual(self.get(include_history=True)['items'][0],item)
 
-    def test_bottom_below_200_and_post_recovery_pullback_are_required(self):
-        prices,_=self.ready();days=screening_sessions(self.day)
-        # A later lower low cannot be confused with the earlier rebound's trough.
-        self.change_close(prices[days[435]],80)
-        self.assertNotEqual(pattern_evidence(prices,self.day)[0],'matched')
-        prices,_=self.reset_fixture()
-        # Removing the whole crash keeps today's MA90 setup but cannot qualify.
-        for d in days[199:282]:self.change_close(prices[d],125)
-        self.assertNotEqual(pattern_evidence(prices,self.day)[0],'matched')
+    def test_recent_breakout_above_three_percent_is_recorded_but_not_ranked(self):
+        prices,_=self.ready()
+        self.change_close(prices[self.day],105)
+        self.db.commit()
+        self.publish()
+        self.assertEqual(self.get()['total'],0)
+        item=self.get(include_history=True)['items'][0]
+        self.assertIsNone(item['rank'])
+        self.assertEqual(item['pattern']['sessions_since_breakout'],0)
+        self.assertEqual(item['pattern']['change_since_breakout'],0)
+        self.assertGreater(item['pattern']['breakout_distance'],3)
 
-    def test_consolidation_rejects_directional_move_and_too_few_near_days(self):
-        self.assertIsNotNone(consolidation([100]*99))
-        self.assertIsNone(consolidation([100]*89+[100+i*.5 for i in range(10)]))
-        self.assertIsNone(consolidation([100]*89+[104]*3+[100]*7))
-        self.assertIsNone(consolidation([100]*89+[100]*9+[104]))
-        self.assertIsNone(consolidation([100]*89+[96,104]+[100]*8))
+    def test_peak_to_low_decline_inclusive_even_if_breakout_has_recovered(self):
+        prices,_=self.ready()
+        days=screening_sessions(self.day)
+        for d in days:self.change_close(prices[d],110)
+        for idx,value in [(-257,125),(-256,150),(-255,120),(-6,105),(-5,111)]:
+            self.change_close(prices[days[idx]],value)
+        status,item=candidate_evidence(prices,self.day)
+        self.assertEqual(status,'matched')
+        self.assertAlmostEqual(item['pattern']['decline_percent'],-30)
+        self.assertEqual(item['pattern']['peak_date'],str(days[-256]))
+        self.assertEqual(item['pattern']['low_date'],str(days[-6]))
+        self.assertEqual(item['pattern']['sessions_since_low'],1)
+        self.change_close(prices[days[-6]],105.001)
+        self.assertEqual(candidate_evidence(prices,self.day)[0],'no_decline')
+        # The earlier high rolls out of the next day's 252-session window.
+        self.change_close(prices[days[-5]],105)
+        self.change_close(prices[days[-4]],111)
+        self.assertEqual(candidate_evidence(prices,self.day)[0],'no_decline')
+
+    def test_first_cross_wins_even_when_there_is_another_one_this_week(self):
+        prices,_=self.ready()
+        days=screening_sessions(self.day)
+        self.change_close(prices[days[-4]],99)
+        self.change_close(prices[days[-3]],101)
+        item=candidate_evidence(prices,self.day)[1]
+        self.assertEqual(item['latest_signal_date'],days[-3])
+        self.assertEqual(item['pattern']['low_date'],str(days[-4]))
+
+    def test_retest_after_older_breakout_is_excluded_until_a_new_low(self):
+        prices,_=self.ready()
+        days=screening_sessions(self.day)
+        self.change_close(prices[days[-32]],92)
+        self.change_close(prices[days[-31]],103)
+        self.assertEqual(candidate_evidence(prices,self.day)[0],'already_above')
+        self.change_close(prices[days[-2]],91)
+        self.assertEqual(candidate_evidence(prices,self.day)[0],'matched')
+
+    def test_declining_ma90_and_multi_week_base_can_match(self):
+        prices,_=self.ready()
+        days=screening_sessions(self.day)
+        for i,d in enumerate(days[-150:-42]):
+            self.change_close(prices[d],130-i*.2)
+        for i,d in enumerate(days[-42:-1]):
+            self.change_close(prices[d],85+i*.4)
+        self.change_close(prices[self.day],106)
+        item=candidate_evidence(prices,self.day)[1]
+        self.assertEqual(item['pattern']['sessions_since_low'],41)
+        self.assertEqual(item['pattern']['low_price'],85)
+        self.assertGreater(item['pattern']['breakout_price'],item['pattern']['breakout_ma90'])
+        prior_ma=sum(prices[d].close_price for d in days[-100:-10])/90
+        self.assertLess(item['pattern']['breakout_ma90'],prior_ma)
+
+    def test_cannot_claim_first_cross_without_ma_at_the_low(self):
+        prices,_=self.ready()
+        days=screening_sessions(self.day)
+        self.change_close(prices[days[-152]],90)
+        short={d:prices[d] for d in days[-200:]}
+        self.assertEqual(candidate_evidence(short,self.day)[0],'insufficient')
+
+    def test_current_distance_includes_both_three_percent_edges(self):
+        prices,_=self.ready()
+        days=screening_sessions(self.day)
+        self.change_close(prices[days[-4]],99)
+        self.change_close(prices[days[-3]],101)
+        for ratio,step in [(1.03,0.001),(.97,-0.001)]:
+            boundary=ratio*sum(prices[d].close_price for d in days[-90:-1])/(90-ratio)
+            self.change_close(prices[self.day],boundary)
+            self.assertEqual(candidate_evidence(prices,self.day)[0],'matched')
+            self.assertTrue(weekly_eligible(candidate_evidence(prices,self.day)[1]))
+            self.change_close(prices[self.day],boundary+step)
+            self.assertFalse(weekly_eligible(candidate_evidence(prices,self.day)[1]))
 
     def test_invalid_unconfirmed_and_insufficient_history_are_never_matches(self):
         prices,_=self.ready();last=prices[self.day]
         for field,value in [('volume',0),('close_price',float('nan')),('high_price',50),('updated_at',session_close(self.day)-timedelta(seconds=1))]:
             old=getattr(last,field);setattr(last,field,value)
             self.assertNotEqual(candidate_evidence(prices,self.day)[0],'matched');setattr(last,field,old)
-        prices.pop(screening_sessions(self.day)[0]);self.assertEqual(pattern_evidence(prices,self.day)[0],'insufficient')
+        days=screening_sessions(self.day)
+        prices.pop(days[-60])
+        self.assertEqual(candidate_evidence(prices,self.day)[0],'missing')
+        self.assertEqual(candidate_evidence({d:prices[d] for d in days[-94:] if d in prices},self.day)[0],'insufficient')
 
     def test_publication_caps_candidates_and_preserves_pattern_evidence(self):
         self.ready();report=self.publish();item=self.get()['items'][0]
-        self.assertEqual((report.selected_count,report.candidate_count,report.pattern_count),(1,1,1))
+        self.assertEqual((report.selected_count,report.candidate_count,report.breakout_count),(1,1,1))
         self.assertEqual(report.week_start,date(2026,12,14));self.assertEqual(item['weekly_status'],'uncompared')
-        self.assertEqual(item['pattern']['decline_percent'],-40)
+        self.assertAlmostEqual(item['pattern']['decline_percent'],(99/150-1)*100)
+        self.assertEqual(report.near_count,1)
+        self.assertEqual(self.get()['report']['parameters']['min_sessions'],95)
         self.assertTrue(all(s['date']<=str(self.day) for s in item['signals']))
 
     def test_long_history_backfill_is_durable_bounded_and_blocks_premature_publication(self):
@@ -157,12 +248,13 @@ class WeeklyRecommendations(fixtures.Regressions):
             self.assertIsNone(schedule_pattern_history(self.db,now=self.now))
         self.assertFalse(ensure_weekly_report(self.db,now=self.now))
 
-    def test_attempted_short_listing_is_excluded_without_repeated_expansion(self):
+    def test_short_history_proves_decline_without_repeated_expansion(self):
         prices,_=self.ready();days=screening_sessions(self.day)
         self.db.query(StockPriceHistory).filter(StockPriceHistory.date<days[-200]).delete(synchronize_session=False)
         self.stock.history_records_count=200;self.stock.history_lookback_days=730;self.db.commit()
         self.assertIsNone(schedule_pattern_history(self.db,now=self.now));report=self.publish()
-        self.assertEqual((report.selected_count,report.insufficient_count),(0,1))
+        self.assertEqual((report.selected_count,report.insufficient_count),(1,0))
+        self.assertEqual(self.get()['items'][0]['pattern']['peak_sessions'],200)
 
     def test_published_results_are_immutable_and_personal_filters_do_not_rerank(self):
         prices,_=self.ready();self.publish();before=self.get()
@@ -176,58 +268,47 @@ class WeeklyRecommendations(fixtures.Regressions):
         self.assertEqual(self.client.get('/api/recommendations').status_code,401)
         self.assertEqual(self.get(search='%')['total'],0)
 
-    def test_current_joint_ma_proximity_is_not_used_as_universe_filter(self):
-        prices,_=self.ready();days=screening_sessions(self.day)
-        # Lower early averages without changing the recent MA90/consolidation or recovery.
-        for d in days[251:330]:self.change_close(prices[d],prices[d].close_price*.85)
-        self.assertEqual(pattern_evidence(prices,self.day)[0],'matched')
-        self.assertGreater(abs(pattern_evidence(prices,self.day)[1]['ma200_distance']),2)
-        report=self.publish();self.assertEqual(report.selected_count,1)
-
-    def test_previous_v1_report_is_archived_and_does_not_count_as_v2_history(self):
+    def test_previous_reports_remain_archived_and_do_not_block_same_week(self):
         self.ready()
-        old=WeeklyRecommendation(week_end=self.day,week_start=date(2026,12,14),methodology='v1',source_run_id='old',
-            target_count=0,evaluated_count=0,proximity_count=0,invalid_count=0,candidate_count=0,selected_count=0,unverified_count=0,insufficient_count=0,missing_count=0)
-        self.db.add(old);self.db.commit();self.publish()
-        self.assertEqual(self.db.query(WeeklyRecommendation).count(),1)
-        self.assertEqual(self.get()['report']['methodology'],'decline-recovery-consolidation-v2')
+        old=WeeklyPatternReport(week_end=self.day,week_start=date(2026,12,14),methodology='v2',source_run_id='old',
+            target_count=0,evaluated_count=0,sideways_count=0,pattern_count=0,invalid_count=0,candidate_count=0,
+            selected_count=0,unverified_count=0,insufficient_count=0,missing_count=0,parameters_json='{}')
+        self.db.add(old);self.db.commit()
+        self.assertIsNone(self.get()['report'])
+        self.publish()
+        self.assertEqual(self.db.query(WeeklyPatternReport).count(),1)
+        self.assertEqual(self.get()['report']['methodology'],METHODOLOGY)
 
-    def test_no_signals_no_padding_and_global_liquidity_order(self):
+    def test_ranking_prefers_recent_then_turnover_then_symbol(self):
+        def key(day, turnover, symbol):
+            return ranking_key(dict(latest_signal_date=day,average_turnover=turnover,symbol=symbol))
+        self.assertLess(key(self.day,10,'Z'),key(self.day-timedelta(days=1),100,'A'))
+        self.assertLess(key(self.day,100,'Z'),key(self.day,10,'A'))
+        self.assertLess(key(self.day,100,'A'),key(self.day,100,'Z'))
+
+    def test_market_cap_of_ten_and_global_liquidity_order(self):
         prices,_=self.ready()
         for index in range(2,13):
-            stock=Stock(symbol=f'L{index:02}',name=f'Liquid {index}',market='US',collection_rank=index+2,history_precision_version=1,history_records_count=451,history_lookback_days=730,is_active=True)
+            stock=Stock(symbol=f'L{index:02}',name=f'Liquid {index}',market='US',collection_rank=index+2,history_precision_version=1,history_records_count=HISTORY_SESSIONS,history_lookback_days=730,is_active=True)
             self.db.add(stock);self.db.flush()
             self.db.add_all([StockPriceHistory(stock_id=stock.id,date=r.date,open_price=r.open_price,high_price=r.high_price,low_price=r.low_price,close_price=r.close_price,volume=1000*index,updated_at=r.updated_at) for r in prices.values()])
         self.db.commit();report=self.publish();items=self.get()['items']
         self.assertEqual((report.candidate_count,report.selected_count),(12,10))
         self.assertEqual([i['symbol'] for i in items],[f'L{i:02}' for i in range(12,2,-1)])
         self.assertEqual([i['rank'] for i in items],list(range(1,11)))
+        history=self.get(include_history=True)['items']
+        self.assertEqual(len(history),12)
+        self.assertEqual(history[:10],items)
+        self.assertTrue(all(i['rank'] is None for i in history[10:]))
 
-    def test_inclusive_consolidation_boundaries(self):
-        self.assertIsNotNone(consolidation([100]*98+[103]))
-        self.assertIsNone(consolidation([100]*98+[103.001]))
-        boundary=1.03*8900.1/(90-1.03)
-        self.assertIsNotNone(consolidation([100]*89+[100.1]+[100]*8+[boundary]))
-        self.assertIsNone(consolidation([100]*89+[100.1]+[100]*8+[boundary+.001]))
-        self.assertIsNotNone(consolidation([100]*89+[96,103.68]+[100]*7+[98]))
-        self.assertIsNone(consolidation([100]*89+[96,103.681]+[100]*7+[98]))
-
-    def test_inclusive_decline_and_rebound_boundaries(self):
-        prices,_=self.ready();days=screening_sessions(self.day)
-        for d in days[-99:]:self.change_close(prices[d],107)
-        self.change_close(prices[self.day],108)
-        self.assertEqual(pattern_evidence(prices,self.day)[0],'matched')
-        self.change_close(prices[self.day],107.999)
-        self.assertEqual(pattern_evidence(prices,self.day)[0],'no_pattern')
-        prices,_=self.reset_fixture()
-        for i in range(230,261):self.change_close(prices[days[i]],148-(i-230)*43/30)
-        for i in range(261,282):self.change_close(prices[days[i]],107+(i-261)*18/20)
-        for d in days[282:352]:self.change_close(prices[d],130)
-        for d in days[-99:]:self.change_close(prices[d],125)
-        self.change_close(prices[self.day],126)
-        self.assertEqual(pattern_evidence(prices,self.day)[0],'matched')
-        self.change_close(prices[days[260]],105.001)
-        self.assertEqual(pattern_evidence(prices,self.day)[0],'no_pattern')
+    def test_minimum_history_only_qualifies_with_proven_decline(self):
+        prices,_=self.ready()
+        days=screening_sessions(self.day)[-95:]
+        short={d:prices[d] for d in days}
+        self.assertEqual(candidate_evidence(short,self.day)[0],'insufficient')
+        self.change_close(short[days[0]],150)
+        self.change_close(short[days[1]],125)
+        self.assertEqual(candidate_evidence(short,self.day)[0],'matched')
 
     def test_expansion_collects_two_years_once_then_uses_incremental_mode(self):
         from app.workflow import _collect
@@ -240,11 +321,12 @@ class WeeklyRecommendations(fixtures.Regressions):
             self.assertEqual(self.stock.history_lookback_days,730)
             collect.reset_mock();_collect(self.db,run,None,self.stock);collect.assert_not_called()
 
-    def test_pattern_without_recent_buy_signal_does_not_fill_a_slot(self):
-        prices,_=self.ready();self.change_close(prices[self.day],119)
-        self.db.commit();status,evidence=candidate_evidence(prices,self.day)
-        self.assertEqual(status,'matched');self.assertEqual(evidence['signals'],[])
-        report=self.publish();self.assertEqual((report.pattern_count,report.selected_count),(1,0))
+    def test_no_cross_no_padding(self):
+        prices,_=self.ready()
+        self.change_close(prices[self.day],99)
+        self.db.commit()
+        report=self.publish()
+        self.assertEqual((report.near_count,report.breakout_count,report.selected_count),(0,0,0))
 
 
 for _name in fixtures.Regressions.__dict__:

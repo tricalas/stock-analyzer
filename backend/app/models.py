@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Float, DateTime, Boolean, Text, ForeignKey, Date, BigInteger, UniqueConstraint, Index
+from sqlalchemy import Column, Integer, String, Float, DateTime, Boolean, Text, ForeignKey, Date, BigInteger, UniqueConstraint, Index, ForeignKeyConstraint
 from sqlalchemy.orm import relationship
 from datetime import datetime
 from app.database import Base
@@ -339,6 +339,55 @@ class KoreanWeeklyPatternItem(_WeeklyPatternItemFields, Base):
         UniqueConstraint('week_end', 'stock_id', name='uq_kr_weekly_pattern_stock'),
         UniqueConstraint('week_end', 'rank', name='uq_kr_weekly_pattern_rank'),
     )
+
+
+class WeeklyBreakoutReport(Base):
+    __tablename__ = 'weekly_breakout_reports'
+    market = Column(String(2), primary_key=True)
+    week_end = Column(Date, primary_key=True)
+    week_start = Column(Date, nullable=False)
+    published_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    methodology = Column(String(80), nullable=False)
+    source_run_id = Column(String(100), nullable=False)
+    previous_week_end = Column(Date)
+    target_count = Column(Integer, nullable=False)
+    evaluated_count = Column(Integer, nullable=False)
+    near_count = Column(Integer, nullable=False)
+    breakout_count = Column(Integer, nullable=False)
+    invalid_count = Column(Integer, nullable=False)
+    candidate_count = Column(Integer, nullable=False)
+    selected_count = Column(Integer, nullable=False)
+    unverified_count = Column(Integer, nullable=False)
+    insufficient_count = Column(Integer, nullable=False)
+    missing_count = Column(Integer, nullable=False)
+    parameters_json = Column(Text, nullable=False)
+
+
+class WeeklyBreakoutItem(Base):
+    __tablename__ = 'weekly_breakout_items'
+    __table_args__ = (
+        ForeignKeyConstraint(['market', 'week_end'], ['weekly_breakout_reports.market', 'weekly_breakout_reports.week_end']),
+        UniqueConstraint('market', 'week_end', 'stock_id', name='uq_weekly_breakout_stock'),
+        UniqueConstraint('market', 'week_end', 'rank', name='uq_weekly_breakout_rank'),
+    )
+    market = Column(String(2), nullable=False)
+    week_end = Column(Date, nullable=False)
+    id = Column(Integer, primary_key=True)
+    stock_id = Column(Integer, nullable=False)
+    rank = Column(Integer, nullable=False)
+    symbol = Column(String(20), nullable=False)
+    name = Column(String(255), nullable=False)
+    exchange = Column(String(50))
+    naver_symbol = Column(String(50))
+    close_price = Column(Float, nullable=False)
+    ma90_distance = Column(Float, nullable=False)
+    signal_count = Column(Integer, nullable=False)
+    latest_signal_date = Column(Date, nullable=False)
+    signals_json = Column(Text, nullable=False)
+    pattern_json = Column(Text, nullable=False)
+    average_turnover = Column(Float, nullable=False)
+    daily_volatility = Column(Float, nullable=False)
+    weekly_status = Column(String(20), nullable=False)
 
 
 class StockPrice(Base):
