@@ -11,7 +11,6 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useTimezone } from '@/hooks/useTimezone';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
   Select,
@@ -31,17 +30,10 @@ interface TimezoneOption {
 export default function ProfilePage() {
   const { user, updateTimezone } = useAuth();
   const { formatDate } = useTimezone();
-  const [isChangingPin, setIsChangingPin] = useState(false);
   const [isChangingTimezone, setIsChangingTimezone] = useState(false);
   const [timezones, setTimezones] = useState<TimezoneOption[]>([]);
   const [selectedTimezone, setSelectedTimezone] = useState(user?.timezone || 'Asia/Seoul');
   const [isSavingTimezone, setIsSavingTimezone] = useState(false);
-  const [pinForm, setPinForm] = useState({
-    currentPin: '',
-    newPin: '',
-    confirmPin: '',
-  });
-
   // Fetch available timezones
   useEffect(() => {
     const fetchTimezones = async () => {
@@ -81,33 +73,6 @@ export default function ProfilePage() {
       toast.error('시간대 변경에 실패했습니다.');
     } finally {
       setIsSavingTimezone(false);
-    }
-  };
-
-  const handleChangePin = async () => {
-    if (!pinForm.currentPin || !pinForm.newPin || !pinForm.confirmPin) {
-      toast.error('모든 필드를 입력해주세요.');
-      return;
-    }
-
-    if (pinForm.newPin !== pinForm.confirmPin) {
-      toast.error('새 PIN이 일치하지 않습니다.');
-      return;
-    }
-
-    if (pinForm.newPin.length !== 6) {
-      toast.error('PIN은 6자리여야 합니다.');
-      return;
-    }
-
-    try {
-      // TODO: PIN 변경 API 호출
-      toast.success('PIN이 성공적으로 변경되었습니다.');
-      setIsChangingPin(false);
-      setPinForm({ currentPin: '', newPin: '', confirmPin: '' });
-    } catch (error) {
-      console.error('Error changing PIN:', error);
-      toast.error('PIN 변경에 실패했습니다.');
     }
   };
 
@@ -235,99 +200,17 @@ export default function ProfilePage() {
             </CardContent>
           </Card>
 
-          {/* PIN Change Card */}
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-lg">
                 <Key className="w-5 h-5 text-primary" />
-                PIN 변경
+                로그인 방법
               </CardTitle>
               <CardDescription>
-                로그인에 사용하는 6자리 PIN을 변경합니다.
+                {user?.google_linked ? 'Google 계정으로 로그인합니다. 기존 PIN은 사용할 수 없습니다.'
+                  : '아이디와 6자리 PIN으로 로그인합니다.'}
               </CardDescription>
             </CardHeader>
-            <CardContent>
-              {!isChangingPin ? (
-                <Button
-                  onClick={() => setIsChangingPin(true)}
-                  className="w-full"
-                >
-                  <Key className="h-4 w-4 mr-2" />
-                  PIN 변경하기
-                </Button>
-              ) : (
-                <div className="space-y-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="currentPin">현재 PIN</Label>
-                    <Input
-                      id="currentPin"
-                      type="password"
-                      maxLength={6}
-                      value={pinForm.currentPin}
-                      onChange={(e) => {
-                        const value = e.target.value.replace(/\D/g, '').slice(0, 6);
-                        setPinForm({ ...pinForm, currentPin: value });
-                      }}
-                      className="font-mono text-center text-lg"
-                      placeholder="현재 PIN 6자리"
-                      inputMode="numeric"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="newPin">새 PIN</Label>
-                    <Input
-                      id="newPin"
-                      type="password"
-                      maxLength={6}
-                      value={pinForm.newPin}
-                      onChange={(e) => {
-                        const value = e.target.value.replace(/\D/g, '').slice(0, 6);
-                        setPinForm({ ...pinForm, newPin: value });
-                      }}
-                      className="font-mono text-center text-lg"
-                      placeholder="새 PIN 6자리"
-                      inputMode="numeric"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="confirmPin">새 PIN 확인</Label>
-                    <Input
-                      id="confirmPin"
-                      type="password"
-                      maxLength={6}
-                      value={pinForm.confirmPin}
-                      onChange={(e) => {
-                        const value = e.target.value.replace(/\D/g, '').slice(0, 6);
-                        setPinForm({ ...pinForm, confirmPin: value });
-                      }}
-                      className="font-mono text-center text-lg"
-                      placeholder="새 PIN 다시 입력"
-                      inputMode="numeric"
-                    />
-                  </div>
-                  <div className="flex gap-2 pt-2">
-                    <Button
-                      onClick={handleChangePin}
-                      className="flex-1"
-                    >
-                      <Save className="h-4 w-4 mr-2" />
-                      저장
-                    </Button>
-                    <Button
-                      variant="outline"
-                      onClick={() => {
-                        setIsChangingPin(false);
-                        setPinForm({ currentPin: '', newPin: '', confirmPin: '' });
-                      }}
-                      className="flex-1"
-                    >
-                      <X className="h-4 w-4 mr-2" />
-                      취소
-                    </Button>
-                  </div>
-                </div>
-              )}
-            </CardContent>
           </Card>
         </div>
       </div>

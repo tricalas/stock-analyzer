@@ -77,7 +77,7 @@ def get_current_user(
 
     # 슈퍼 관리자 토큰 체크
     is_super = payload.get("is_super", False)
-    if settings.SUPER_PIN and is_super and user_token.startswith("super-admin-"):
+    if not settings.GOOGLE_CLIENT_ID and settings.SUPER_PIN and is_super and user_token.startswith("super-admin-"):
         # 임시 슈퍼 관리자 유저 객체 생성 (DB에 없지만 User 타입으로 반환)
         from datetime import datetime
 
@@ -102,6 +102,10 @@ def get_current_user(
             headers={"WWW-Authenticate": "Bearer"},
         )
 
+    # A PIN session issued before account linking must not survive the switch.
+    if user.google_linked or settings.GOOGLE_LOGIN_ONLY:
+        if not user.google_linked or payload.get("google_sub") != user.google_sub:
+            raise HTTPException(status_code=401, detail="Google sign-in required")
     return user
 
 

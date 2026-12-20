@@ -11,6 +11,13 @@ class User(Base):
     user_token = Column(String(255), unique=True, index=True, nullable=False, default=lambda: str(uuid.uuid4()))
     nickname = Column(String(50), nullable=False)
     pin_hash = Column(String(255), nullable=False)
+    google_email = Column(String(254), unique=True, index=True)
+    google_sub = Column(String(255), unique=True, index=True)
+
+    @property
+    def google_linked(self):
+        return self.google_sub is not None
+
     is_admin = Column(Boolean, default=False, nullable=False)
     timezone = Column(String(50), default='Asia/Seoul', nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow)

@@ -133,3 +133,21 @@ On the Mac, run `node frontend/scripts/sync-knowledge.mjs <vault> <checkpoint>`
 with the dedicated store token in the environment. The personal LaunchAgent runs
 this every two minutes at login. It uploads note titles, groups and resolved
 links on change. The checkpoint belongs outside the vault.
+
+## Google 로그인 전환
+
+이 앱은 Google Identity Services의 팝업과 JavaScript 콜백을 사용한다. 웹 클라이언트 ID는 API가 로그인 화면에 제공한다. 클라이언트 보안 비밀은 필요하지 않다.
+
+1. [Google Auth Platform](https://console.cloud.google.com/auth/clients)에서 웹 애플리케이션용 OAuth 클라이언트를 만든다. [Google 설정 안내](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid)에 따라 승인된 JavaScript 원본에 `https://www.tricalas.com`을 등록한다. 다른 호스트에서도 로그인 화면을 직접 제공한다면 그 원본도 등록한다. 개발용 클라이언트는 `http://localhost`와 `http://localhost:3000`을 등록한다. 테스트 상태라면 로그인할 계정을 테스트 사용자로 추가한다.
+2. 백엔드 의존성을 설치하고 기존 DB를 백업한 뒤 마이그레이션 `0014_google_login`을 적용한다. API에서 Redis 6.2 이상을 사용할 수 있고 `CORS_ORIGINS`에 정확한 프론트엔드 원본이 있는지 확인한다. 인증 시도마다 5분간 유효한 일회용 nonce를 Redis에 저장한다.
+3. 첫 관리자는 신뢰할 수 있는 서버 셸에서 기존 계정 ID와 닉네임을 확인한 뒤 아래 명령을 실행한다. 이메일은 프롬프트에서 입력한다. 기존 관리자 계정이 여러 개라면 각각 등록한다. 주소를 잘못 입력하면 해당 주소 소유자가 관리자 권한을 갖게 되므로 먼저 계정 소유자를 확인한다.
+
+   ```sh
+   cd backend
+   python -m app.google_login --user-id <기존_사용자_ID> --nickname '<기존_닉네임>'
+   ```
+
+4. Railway API에 `GOOGLE_CLIENT_ID`를 지정하고 `GOOGLE_LOGIN_ONLY=false`, `SUPER_PIN=`으로 시작한다. API를 먼저 배포한 후 프론트엔드를 배포한다. Google을 설정하면 슈퍼 PIN은 비활성화된다. Google 설정이 비어 있는 초기 설치에서는 기존 PIN 방식이 유지된다.
+5. 별도 브라우저에서 관리자 Google 로그인을 확인한다. 기존 관심 종목과 권한이 유지되는지 확인한다. **설정 → 사용자 관리**에서 기존 일반 사용자의 Google 주소를 등록하고 새 사용자를 초대할 수 있다. 초대 메일은 발송되지 않는다. 새 Google 사용자는 PIN 없이 생성된다.
+6. [Google 토큰 검증 기준](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token)에 따라 첫 연결에는 검증된 Gmail 또는 Google Workspace 주소만 허용한다. 이후에는 Google의 고유 계정 ID인 `sub`로 식별한다. 첫 연결 시 기존 PIN 해시를 지우고 이전 PIN 세션을 거부한다. 연결이 끝난 계정은 이메일을 수정해 재연결할 수 없다.
+7. 모든 사용자 전환을 확인한 후 `GOOGLE_LOGIN_ONLY=true`로 설정해 전체 PIN 로그인을 끈다. 전환 중 문제가 생기면 이 값을 false로 되돌려 아직 연결하지 않은 사용자의 PIN 로그인을 허용할 수 있다. 이미 연결한 계정의 PIN은 복구되지 않으므로 Google 클라이언트 ID를 유지한다.

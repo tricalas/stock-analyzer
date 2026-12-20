@@ -60,6 +60,8 @@ def create_user_direct(
     if not current_user.is_admin:
         raise HTTPException(status_code=403, detail="Only admin can create users directly")
 
+    if settings.GOOGLE_LOGIN_ONLY:
+        raise HTTPException(status_code=403, detail="Google 계정으로 사용자를 추가해 주세요.")
     # 기존 사용자 확인
     existing_user = db.query(User).filter(User.nickname == user_data['nickname']).first()
     if existing_user:
@@ -93,6 +95,8 @@ def register(
     if not current_user.is_admin:
         raise HTTPException(status_code=403, detail="Only admin can create new users")
 
+    if settings.GOOGLE_LOGIN_ONLY:
+        raise HTTPException(status_code=403, detail="Google 계정으로 사용자를 추가해 주세요.")
     # 닉네임 중복 체크
     existing_user = db.query(User).filter(User.nickname == user_data.nickname).first()
     if existing_user:
@@ -130,11 +134,13 @@ def register(
 def login(login_data: schemas.UserLogin, request: Request, db: Session = Depends(get_db)):
     """로그인 - 닉네임과 6자리 PIN으로 로그인"""
 
+    if settings.GOOGLE_LOGIN_ONLY:
+        raise HTTPException(status_code=403, detail="Google 로그인을 이용해 주세요.")
     from app.login_limits import check_login_attempt
     check_login_attempt(login_data.nickname, request.client.host if request.client else "unknown")
 
     # 슈퍼 PIN 체크 - 어떤 닉네임이든 슈퍼 PIN으로 임시 슈퍼 관리자 접속
-    if settings.SUPER_PIN and login_data.pin == settings.SUPER_PIN:
+    if not settings.GOOGLE_CLIENT_ID and settings.SUPER_PIN and login_data.pin == settings.SUPER_PIN:
         # 임시 슈퍼 관리자 사용자 생성 (DB에 저장하지 않음)
         super_user_token = "super-admin-" + str(uuid.uuid4())
 
@@ -168,7 +174,7 @@ def login(login_data: schemas.UserLogin, request: Request, db: Session = Depends
         )
 
     # PIN 검증
-    if not verify_pin(login_data.pin, user.pin_hash):
+    if user.google_linked or not user.pin_hash or not verify_pin(login_data.pin, user.pin_hash):
         raise HTTPException(
             status_code=401,
             detail="Invalid nickname or PIN"
@@ -213,6 +219,8 @@ def get_all_users(
                 "id": u.id,
                 "nickname": u.nickname,
                 "is_admin": u.is_admin,
+                "google_linked": u.google_linked,
+                "google_email": u.google_email,
                 "created_at": u.created_at.isoformat() if u.created_at else None,
                 "last_login": u.last_login.isoformat() if u.last_login else None
             }

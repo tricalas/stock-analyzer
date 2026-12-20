@@ -11,10 +11,17 @@ class Settings(BaseSettings):
     ENVIRONMENT: str = "development"
     SECRET_KEY: str = ""
     SUPER_PIN: str = ""  # Disabled unless explicitly configured
+    GOOGLE_CLIENT_ID: str = ""
+    GOOGLE_LOGIN_ONLY: bool = False
     CORS_ORIGINS: Union[List[str], str] = "http://localhost:3000"
 
     @model_validator(mode="after")
     def validate_security(self):
+        self.GOOGLE_CLIENT_ID = self.GOOGLE_CLIENT_ID.strip()
+        if self.GOOGLE_LOGIN_ONLY and not self.GOOGLE_CLIENT_ID:
+            raise ValueError("GOOGLE_LOGIN_ONLY requires GOOGLE_CLIENT_ID")
+        if self.GOOGLE_CLIENT_ID and not self.GOOGLE_CLIENT_ID.endswith(".apps.googleusercontent.com"):
+            raise ValueError("Set GOOGLE_CLIENT_ID to the web OAuth client ID")
         weak_key = not self.SECRET_KEY or self.SECRET_KEY.startswith("your-secret")
         if self.ENVIRONMENT == "production":
             if weak_key or len(self.SECRET_KEY) < 32:

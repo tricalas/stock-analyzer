@@ -2,7 +2,7 @@
 
 import { apiFetch, API_BASE_URL } from '@/lib/http';
 
-import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import React, { createContext, useCallback, useContext, useState, useEffect, ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 
@@ -11,6 +11,7 @@ interface User {
   user_token: string;
   nickname: string;
   is_admin: boolean;
+  google_linked: boolean;
   timezone: string;
   created_at: string;
   last_login: string | null;
@@ -21,6 +22,7 @@ interface AuthContextType {
   token: string | null;
   loading: boolean;
   login: (nickname: string, pin: string) => Promise<void>;
+  loginGoogle: (credential: string, nonce: string) => Promise<void>;
   register: (nickname: string, pin: string) => Promise<void>;
   logout: () => void;
   updateTimezone: (timezone: string) => Promise<void>;
@@ -74,31 +76,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const login = async (nickname: string, pin: string) => {
-    try {
-      const response = await apiFetch(`${API_BASE_URL}/api/auth/login`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ nickname, pin }),
-      });
-
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.detail || 'Login failed');
-      }
-
-      const data = await response.json();
-      await queryClient.cancelQueries();
-      queryClient.clear();
-      setUser(data.user);
-      setToken(data.access_token);
-      localStorage.setItem('auth_token', data.access_token);
-    } catch (error: any) {
-      throw error;
+  const signIn = useCallback(async (method: 'login' | 'google', body: Record<string, string>) => {
+    const response = await fetch(API_BASE_URL + '/api/auth/' + method, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    if (!response.ok) {
+      const error = await response.json();
+      throw new Error(typeof error.detail === 'string' ? error.detail : '로그인에 실패했습니다.');
     }
-  };
+    const data = await response.json();
+    await queryClient.cancelQueries();
+    queryClient.clear();
+    setUser(data.user);
+    setToken(data.access_token);
+    localStorage.setItem('auth_token', data.access_token);
+  }, [queryClient]);
+
+  const login = (nickname: string, pin: string) => signIn('login', { nickname, pin });
+  const loginGoogle = useCallback((credential: string, nonce: string) =>
+    signIn('google', { credential, nonce }), [signIn]);
 
   const register = async (nickname: string, pin: string) => {
     try {
@@ -172,6 +170,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         token,
         loading,
         login,
+        loginGoogle,
         register,
         logout,
         updateTimezone,

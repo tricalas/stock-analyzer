@@ -195,6 +195,7 @@ class UserLogin(BaseModel):
         return v
 
 class UserResponse(BaseModel):
+    google_linked: bool = False
     id: int
     user_token: str
     nickname: str
