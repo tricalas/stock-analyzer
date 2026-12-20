@@ -112,6 +112,7 @@ export default function MarketStockList({ market }: { market: Market }) {
       refreshController.current = controller;
       await waitForTask(result.task_id, controller.signal);
       await refetch();
+      await queryClient.invalidateQueries({ queryKey: ['stock-charts'] });
       const now = new Date().toISOString();
       localStorage.setItem(`lastStockUpdate:${market}`, now);
       setLastUpdateTime(now);
@@ -126,7 +127,7 @@ export default function MarketStockList({ market }: { market: Market }) {
     } finally {
       setIsRefreshing(false);
     }
-  }, [refetch, market]);
+  }, [refetch, market, queryClient]);
 
   const handleShowChart = useCallback((stock: Stock) => {
     setSelectedStock(stock);
@@ -163,7 +164,7 @@ export default function MarketStockList({ market }: { market: Market }) {
   const total = data?.pages[0]?.total;
 
   return (
-    <AppLayout market={market}>
+    <AppLayout market={market} fullWidth>
       <div className="space-y-6">
         <h1 className="space-page-title">{marketName(market)} 주식</h1>
         <div className="flex flex-col lg:flex-row lg:items-center gap-3">
@@ -228,7 +229,7 @@ export default function MarketStockList({ market }: { market: Market }) {
         </div>
 
         {/* Content */}
-        <div className="space-panel overflow-hidden">
+        <div className="min-w-0">
           {isLoading ? (
             <div className="flex flex-col items-center justify-center py-20">
               <div className="animate-spin rounded-full h-10 w-10 border-2 border-primary border-t-transparent"></div>

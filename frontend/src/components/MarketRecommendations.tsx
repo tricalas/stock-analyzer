@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowUpRight, BarChart3, CalendarDays, LayoutGrid, ChartNoAxesCombined, Star } from 'lucide-react';
-import WeeklyChart from './WeeklyChart';
+import CandleChart from './CandleChart';
 import WeeklyResults, { WeeklyOverview } from './WeeklyResults';
 import AppLayout from '@/components/AppLayout';
 import { Input } from '@/components/ui/input';
@@ -82,7 +82,7 @@ function Pick({ item }: { item: WeeklyPick }) {
           <p className="text-xs text-muted-foreground">기준일 종가</p>
         </div>
       </div>
-      <WeeklyChart item={item}><PickDetails item={item} /></WeeklyChart>
+      <CandleChart item={item} bars={item.chart ?? []} marker={{ date: item.pattern.breakout_date, label: '첫 돌파' }}><PickDetails item={item} /></CandleChart>
       <div className="@min-[225px]/pick:hidden text-center text-[11px] leading-snug tabular-nums">
         <span className="block text-emerald-700 dark:text-emerald-400">{item.pattern.breakout_date.slice(5).replace('-', '/')} 돌파</span>
         <span>{percent(item.ma90_distance)}</span>

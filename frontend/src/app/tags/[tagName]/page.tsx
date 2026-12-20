@@ -95,7 +95,7 @@ export default function TagPage() {
   };
 
   return (
-    <AppLayout>
+    <AppLayout fullWidth>
       <div className="space-y-6">
         {/* Header */}
         <div className="flex items-center justify-between">
@@ -105,7 +105,7 @@ export default function TagPage() {
         </div>
 
         {/* Content */}
-        <div className="space-panel overflow-hidden">
+        <div className="min-w-0">
           {isLoading ? (
             <div className="flex flex-col items-center justify-center py-20">
               <div className="animate-spin rounded-full h-10 w-10 border-2 border-primary border-t-transparent"></div>

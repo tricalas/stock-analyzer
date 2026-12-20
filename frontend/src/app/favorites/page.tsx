@@ -52,7 +52,7 @@ export default function Favorites() {
   const stocks = data?.stocks || [];
 
   return (
-    <AppLayout>
+    <AppLayout fullWidth>
       <div className="space-y-6">
         {/* Header */}
         <div className="flex items-center gap-2">
@@ -61,7 +61,7 @@ export default function Favorites() {
         </div>
 
         {/* Content */}
-        <div className="space-panel overflow-hidden">
+        <div className="min-w-0">
           {isLoading ? (
             <div className="flex flex-col items-center justify-center py-20">
               <div className="animate-spin rounded-full h-10 w-10 border-2 border-primary border-t-transparent"></div>

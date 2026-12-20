@@ -5,11 +5,8 @@ import math
 
 from app.backtesting import validate_bars
 from app.market_clock import calendar, latest_session
-from app.models import StockPriceHistory as Price
-from app.weekly_recommendations import MA_PERIOD, confirmed, screening_sessions
+from app.chart_previews import chart_days, chart_points, confirmed_histories
 
-CHART_SESSIONS = 120
-LONG_MA = 200
 HORIZONS = (1, 4, 12)
 
 
@@ -23,26 +20,9 @@ def target_sessions(week_end, market):
 
 def preview(prices, days, item):
     # Preserve the original signal. Don't draw it onto revised or incomplete history.
-    bars = []
-    for day in reversed(days):
-        if day not in prices:
-            break
-        bars.append(prices[day])
-    bars.reverse()
-    try:
-        validate_bars(bars)
-    except (ValueError, TypeError, OverflowError):
+    points = chart_points(prices, days)
+    if not points or not math.isclose(points[-1]['close'], item['close_price']):
         return []
-    if not bars or not math.isclose(bars[-1]['close_price'], item['close_price']):
-        return []
-    closes = [bar['close_price'] for bar in bars]
-    points = []
-    for i in range(max(0, len(bars) - CHART_SESSIONS), len(bars)):
-        bar = bars[i]
-        ma = math.fsum(closes[i+1-MA_PERIOD:i+1]) / MA_PERIOD if i+1 >= MA_PERIOD else None
-        long_ma = math.fsum(closes[i+1-LONG_MA:i+1]) / LONG_MA if i+1 >= LONG_MA else None
-        points.append(dict(date=bar['date'], open=bar['open_price'], high=bar['high_price'],
-                           low=bar['low_price'], close=bar['close_price'], ma90=ma, ma200=long_ma))
     pattern = item['pattern']
     hit = next((p for p in points if p['date'].isoformat() == pattern['breakout_date']), None)
     if (not hit or hit['ma90'] is None or not math.isclose(hit['ma90'], pattern['breakout_ma90'])
@@ -97,7 +77,7 @@ def attach_insights(db, market, week_end, items, stock_ids):
     if not items:
         return
     cal = calendar(market)
-    days = screening_sessions(week_end, market)[-(CHART_SESSIONS + LONG_MA - 1):]
+    days = chart_days(week_end, market)
     targets = target_sessions(week_end, market)
     cutoff = max(week_end, min(latest_session(market=market)[0], targets[12]))
     after = [s.date() for s in cal.sessions_in_range(str(week_end), str(cutoff))[1:]]
@@ -108,19 +88,6 @@ def attach_insights(db, market, week_end, items, stock_ids):
         item['chart'] = preview(prices, days, item)
         if item['rank'] is not None:
             item['performance'] = performance(prices, week_end, item['close_price'], after, targets)
-
-
-def confirmed_histories(db, stock_ids, market, start, cutoff, valid_days):
-    histories = defaultdict(dict)
-    if stock_ids:
-        rows = db.query(Price.stock_id, Price.date, Price.open_price, Price.high_price, Price.low_price,
-                        Price.close_price, Price.updated_at).filter(
-            Price.stock_id.in_(stock_ids), Price.date.between(start, cutoff))
-        for row in rows:
-            if (row.date in valid_days and confirmed(row, row.date, market)
-                    and row.close_price and row.close_price > 0 and math.isfinite(row.close_price)):
-                histories[row.stock_id][row.date] = row._mapping
-    return histories
 
 
 def weekly_averages(db, market, reports, rows):

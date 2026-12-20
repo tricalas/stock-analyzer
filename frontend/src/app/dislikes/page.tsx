@@ -45,7 +45,7 @@ export default function Dislikes() {
   };
 
   return (
-    <AppLayout>
+    <AppLayout fullWidth>
       <div className="space-y-6">
         {/* Header */}
         <div className="flex items-center justify-between">
@@ -53,7 +53,7 @@ export default function Dislikes() {
         </div>
 
         {/* Stocks Table */}
-        <div className="space-panel overflow-hidden">
+        <div className="min-w-0">
           {isLoading ? (
             <div className="flex flex-col items-center justify-center py-24">
               <div className="animate-spin rounded-full h-8 w-8 border-2 border-primary border-t-transparent"></div>

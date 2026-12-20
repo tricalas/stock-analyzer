@@ -4,9 +4,9 @@ import { useState, type PointerEvent } from 'react';
 import { Expand } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { marketMoney } from '@/lib/market';
-import type { WeeklyCandle, WeeklyPick } from '@/lib/api';
+import type { ChartCandle } from '@/lib/api';
 
-function plot(bars: WeeklyCandle[], width: number, height: number) {
+function plot(bars: ChartCandle[], width: number, height: number) {
   const step = (width - 18) / bars.length;
   const min = Math.min(...bars.map(b => Math.min(b.low, b.ma90 ?? b.low, b.ma200 ?? b.low)));
   const max = Math.max(...bars.map(b => Math.max(b.high, b.ma90 ?? b.high, b.ma200 ?? b.high)));
@@ -27,8 +27,8 @@ function plot(bars: WeeklyCandle[], width: number, height: number) {
   return { x, y, step, candles, lines };
 }
 
-function Candles({ bars, hit, active, onMove }: {
-  bars: WeeklyCandle[]; hit: number; active?: number; onMove?: (index: number) => void;
+function Candles({ bars, hit, marker, active, onMove }: {
+  bars: ChartCandle[]; hit: number; marker?: string; active?: number; onMove?: (index: number) => void;
 }) {
   const width = onMove ? 660 : 320;
   const height = onMove ? 280 : 152;
@@ -52,12 +52,12 @@ function Candles({ bars, hit, active, onMove }: {
       ))}
       {lines.ma200 && <path d={lines.ma200} stroke="currentColor" className="text-orange-500 dark:text-orange-400" strokeWidth={onMove ? 2.5 : 1.8} fill="none" />}
       <path d={lines.ma90} stroke="currentColor" className="text-violet-600 dark:text-violet-400" strokeWidth={onMove ? 2.5 : 1.8} fill="none" />
-      <g className="text-emerald-600 dark:text-emerald-400">
+      {marker && hit >= 0 && <g className="text-emerald-600 dark:text-emerald-400">
         <path d={`M${hitX} 18V${height - 4}`} stroke="currentColor" strokeDasharray="3 2" />
         <circle cx={hitX} cy={y(bars[hit].close)} r={onMove ? 5 : 3.6} fill="currentColor" stroke="var(--card)" strokeWidth="1.5" />
         <rect x={labelX - 24} y="1" width="48" height="18" rx="5" fill="currentColor" fillOpacity=".13" />
-        <text x={labelX} y="14" fontWeight="600" fontSize="11" fill="currentColor" textAnchor="middle">첫 돌파</text>
-      </g>
+        <text x={labelX} y="14" fontWeight="600" fontSize="11" fill="currentColor" textAnchor="middle">{marker}</text>
+      </g>}
       {active != null && <g stroke="currentColor" opacity=".75">
         <path d={`M${x(active)} 20V${height}M0 ${y(bars[active].close)}H${width}`} strokeDasharray="3 3" />
         <circle cx={x(active)} cy={y(bars[active].close)} r="3" fill="var(--card)" />
@@ -66,9 +66,10 @@ function Candles({ bars, hit, active, onMove }: {
   );
 }
 
-function ExpandedChart({ bars, hit, market }: { bars: WeeklyCandle[]; hit: number; market: string }) {
-  const [active, setActive] = useState(hit);
-  const bar = bars[active] ?? bars[hit];
+function ExpandedChart({ bars, hit, marker, market }: { bars: ChartCandle[]; hit: number; marker?: string; market: string }) {
+  const initial = hit >= 0 ? hit : bars.length - 1;
+  const [active, setActive] = useState(initial);
+  const bar = bars[active] ?? bars[initial];
   return (
     <>
       <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm tabular-nums" aria-live="polite">
@@ -78,33 +79,39 @@ function ExpandedChart({ bars, hit, market }: { bars: WeeklyCandle[]; hit: numbe
         <span className="text-violet-600 dark:text-violet-400">90일선 {bar.ma90 == null ? '—' : marketMoney(bar.ma90, market)}</span>
         <span className="text-orange-600 dark:text-orange-400">200일선 {bar.ma200 == null ? '이력 부족' : marketMoney(bar.ma200, market)}</span>
       </div>
-      <Candles bars={bars} hit={hit} active={active} onMove={setActive} />
+      <Candles bars={bars} hit={hit} marker={marker} active={active} onMove={setActive} />
       <input type="range" className="w-full accent-violet-600" aria-label="거래일 선택" aria-valuetext={bar.date}
         min="0" max={bars.length - 1} value={active} onChange={e => setActive(+e.target.value)} />
       <div className="flex items-center justify-between text-xs text-muted-foreground">
         <span>{bars[0].date}</span>
-        <button className="rounded-md bg-emerald-500/10 px-2 py-1.5 font-medium text-emerald-700 dark:text-emerald-400" onClick={() => setActive(hit)}>첫 돌파일로</button>
+        <button className="rounded-md bg-emerald-500/10 px-2 py-1.5 font-medium text-emerald-700 dark:text-emerald-400" onClick={() => setActive(initial)}>{marker && hit >= 0 ? marker + '일로' : '마지막 거래일로'}</button>
         <span>{bars[bars.length - 1].date}</span>
       </div>
     </>
   );
 }
 
-export default function WeeklyChart({ item, children }: { item: WeeklyPick; children: React.ReactNode }) {
-  const bars = item.chart ?? [];
-  const hit = bars.findIndex(b => b.date === item.pattern.breakout_date);
-
+export default function CandleChart({ item, bars, marker, children, loading, failed }: {
+  item: { name: string; symbol: string; market: string };
+  bars: ChartCandle[];
+  marker?: { date: string; label: string };
+  children?: React.ReactNode;
+  loading?: boolean;
+  failed?: boolean;
+}) {
+  const hit = marker ? bars.findIndex(b => b.date === marker.date) : -1;
+  const note = marker && hit >= 0 ? ` · ${marker.date} ${marker.label}` : '';
   const last = bars[bars.length - 1];
   return (
     <Dialog>
       <DialogTrigger asChild>
         <button type="button" className="group block w-full rounded-lg bg-muted/25 py-1 @min-[225px]/pick:px-1 @min-[225px]/pick:py-2 ring-inset hover:ring-1 hover:ring-border"
-          aria-label={`${item.name} 차트 확대, ${item.pattern.breakout_date} 첫 돌파`}>
-          {hit < 0 ? <span className="block py-3 text-xs text-muted-foreground">차트 없음</span> : <>
-          <Candles bars={bars} hit={hit} />
+          aria-label={`${item.name} 차트 확대${note}`}>
+          {!last ? <span className="grid aspect-[2/1] place-items-center text-xs text-muted-foreground">{loading ? '로딩 중…' : failed ? '조회 실패' : '일봉 부족'}</span> : <>
+          <Candles bars={bars} hit={hit} marker={marker?.label} />
           <span className="hidden @min-[225px]/pick:flex items-center justify-between px-1 text-[11px] tabular-nums text-muted-foreground">
             <span>{bars[0].date.slice(5).replace('-', '/')}</span>
-            <span className="inline-flex items-center gap-1"><span className="h-0.5 w-4 bg-violet-600 dark:bg-violet-400" />90일선</span>
+            <span className="inline-flex items-center gap-1"><span className="h-0.5 w-4 bg-violet-600 dark:bg-violet-400" />90일선{last.ma90 == null && ' —'}</span>
             <span className="inline-flex items-center gap-1"><span className="h-0.5 w-4 bg-orange-500 dark:bg-orange-400" />200일선{last.ma200 == null && ' —'}</span>
             <span className="inline-flex items-center gap-1">{last.date.slice(5).replace('-', '/')}<Expand className="size-3.5 group-hover:text-foreground" /></span>
           </span>
@@ -113,8 +120,8 @@ export default function WeeklyChart({ item, children }: { item: WeeklyPick; chil
       </DialogTrigger>
       <DialogContent className="sm:max-w-3xl max-h-[90dvh] overflow-y-auto p-4 sm:p-6">
         <DialogTitle className="pr-6">{item.name} · {item.symbol}</DialogTitle>
-        <DialogDescription>{hit < 0 ? '차트 이력 부족' : `기준일까지 ${bars.length}거래일 일봉`} · 첫 돌파 {item.pattern.breakout_date}</DialogDescription>
-        {hit >= 0 && <ExpandedChart bars={bars} hit={hit} market={item.market} />}
+        <DialogDescription>{last ? `${last.date}까지 ${bars.length}거래일 일봉${note}` : '확정 일봉을 표시할 수 없습니다.'}</DialogDescription>
+        {last && <ExpandedChart key={last.date} bars={bars} hit={hit} marker={marker?.label} market={item.market} />}
         {children}
       </DialogContent>
     </Dialog>

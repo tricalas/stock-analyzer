@@ -6,6 +6,8 @@ import Link from 'next/link';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { Activity, ArrowDown, ArrowUp, ExternalLink, RefreshCw, Search, Star } from 'lucide-react';
 import { Toaster, toast } from 'sonner';
+import CandleChart from './CandleChart';
+import { useChartPreviews } from '@/hooks/useChartPreviews';
 import AppLayout from '@/components/AppLayout';
 import FreshnessDetails from '@/components/FreshnessDetails';
 import NaverChartBadge from '@/components/NaverChartBadge';
@@ -72,6 +74,7 @@ export default function MarketSignals({ market }: { market: Market }) {
   const summary = data?.pages[0];
   // A refresh may overlap a page boundary; never render the same persisted ID twice.
   const signals = [...new Map((data?.pages.flatMap(page => page.signals) || []).map(signal => [signal.id, signal])).values()];
+  const previews = useChartPreviews(signals.map(s => ({ id: s.stock_id, symbol: s.symbol, market: s.market })), undefined, 30);
   const stats = summary?.stats;
   const reset = () => { setStrategy('all'); setReturnFilter('all'); setSearch(''); setDebouncedSearch(''); setDays(10); setSort('latest'); };
   const hasFilters = strategy !== 'all' || returnFilter !== 'all' || !!search || days !== 10 || sort !== 'latest';
@@ -86,7 +89,7 @@ export default function MarketSignals({ market }: { market: Market }) {
     <Button variant="ghost" size="icon" onClick={() => void favorite(signal)} className="h-8 w-8" aria-label={`${signal.name} 관심종목 추가`}><Star className="h-4 w-4"/></Button>
   </div>;
 
-  return <AppLayout market={market}><div className="space-y-6">
+  return <AppLayout market={market} fullWidth><div className="space-y-6">
     <div className="flex items-start justify-between gap-3">
       <div><h1 className="space-page-title">{marketName(market)} 시그널</h1><p className="mt-1 text-sm text-muted-foreground">확정 일봉과 최신 분석으로 확인된 신호를 찾아보세요.</p></div>
       <Button variant="outline" size="sm" onClick={() => void refetch()} disabled={isFetching} aria-label="시그널 새로고침"><RefreshCw className={cn('h-4 w-4 mr-2', isFetching && 'animate-spin')}/>새로고침</Button>
@@ -116,16 +119,33 @@ export default function MarketSignals({ market }: { market: Market }) {
     </div>}
     <p className="text-xs text-muted-foreground">등락률은 신호일 종가 대비 분석 시점 가격의 변화입니다. 매도 신호도 같은 기준이며, 거래 비용은 별도입니다. <Link href="/backtest" className="underline underline-offset-2 text-foreground">비용을 반영한 백테스트</Link></p>
     {isRefetchError && <p role="alert" className="rounded-md border border-amber-500/30 p-3 text-sm text-amber-600">새로고침에 실패해 이전 조회 결과를 표시합니다. 다시 새로고침해주세요.</p>}
-    <section className="space-panel overflow-hidden" aria-label="시그널 목록" aria-busy={isLoading}>
+    <section className="min-w-0" aria-label="시그널 목록" aria-busy={isLoading}>
       {isLoading ? <p className="py-16 text-center text-muted-foreground" role="status">시그널을 불러오는 중입니다…</p> : error && !summary ? <div className="py-16 text-center space-y-3" role="alert"><p>시그널을 불러오지 못했습니다.</p><Button variant="outline" onClick={() => void refetch()}>다시 시도</Button></div> : signals.length === 0 ? <div className="py-16 px-4 text-center space-y-2"><p className="font-medium">현재 조건에 맞는 최신 신호가 없습니다.</p><p className="text-sm text-muted-foreground">기간이나 필터를 바꿔보세요. 지연된 분석 신호는 제외됩니다.</p>{hasFilters && <Button variant="outline" onClick={reset}>필터 초기화</Button>}</div> : <>
-        <div className="hidden lg:block overflow-x-auto"><table className="w-full text-sm"><caption className="sr-only">필터 조건과 최신성 검증을 통과한 신호</caption><thead className="bg-muted/50 border-b"><tr>{['발생일 / 전략','종목 / 분석 기준','신호일 종가','분석 시점 가격','발생 후 등락','상세·네이버·관심'].map(label => <th key={label} className="px-4 py-3 text-left font-medium text-muted-foreground">{label}</th>)}</tr></thead><tbody className="divide-y">{signals.map(signal => <tr key={signal.id} className="hover:bg-muted/30">
-          <td className="px-4 py-3 space-y-1"><div>{formatShortDate(signal.signal_date)}</div><SignalType signal={signal}/></td>
-          <td className="px-4 py-3"><div className="flex flex-wrap items-center gap-2"><Link className="font-semibold hover:underline" href={`/signals/${market === 'KR' ? 'kr/' : ''}${signal.stock_id}`}>{signal.name}</Link><NaverChartBadge stock={signal}/></div><div className="text-xs text-muted-foreground mt-1">{signal.symbol} · {signal.exchange || signal.market}</div><FreshnessDetails value={signal.freshness} category={category}/></td>
-          <td className="px-4 py-3 tabular-nums">{money(signal.signal_price, signal.market)}{ma90Distance(signal.details) != null && <div className="text-xs text-muted-foreground mt-1">당시 MA90 대비 <Change value={ma90Distance(signal.details)}/></div>}</td>
-          <td className="px-4 py-3 tabular-nums">{money(signal.current_price, signal.market)}<div className="text-xs text-muted-foreground mt-1">{formatShortDateTime(signal.price_as_of)}</div></td>
-          <td className="px-4 py-3"><Change value={signal.return_percent}/></td><td className="px-4 py-3">{actions(signal)}</td>
-        </tr>)}</tbody></table></div>
-        <div className="lg:hidden divide-y">{signals.map(signal => <article key={signal.id} className="p-4 space-y-3"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><Link href={`/signals/${market === 'KR' ? 'kr/' : ''}${signal.stock_id}`} className="font-semibold hover:underline">{signal.name}</Link><NaverChartBadge stock={signal}/></div><p className="text-xs text-muted-foreground mt-1">{signal.symbol} · {signal.exchange || signal.market} · {formatShortDate(signal.signal_date)}</p></div><div className="text-right shrink-0"><Change value={signal.return_percent}/></div></div><SignalType signal={signal}/><div className="text-xs text-muted-foreground">신호일 {money(signal.signal_price, signal.market)} → 분석 시점 {money(signal.current_price, signal.market)}<span className="block mt-1">가격 기준 {formatShortDateTime(signal.price_as_of)}</span></div><FreshnessDetails value={signal.freshness} category={category}/>{actions(signal)}</article>)}</div>
+        <div className="@container">
+          <div className="weekly-gallery mb-4">
+            {signals.map(signal => {
+              const details = (
+                <div className="space-y-2 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-1"><SignalType signal={signal}/><Change value={signal.return_percent}/></div>
+                  <p>{formatShortDate(signal.signal_date)} 신호일 {money(signal.signal_price, signal.market)} → 분석 시점 {money(signal.current_price, signal.market)}</p>
+                  <p className="text-muted-foreground">가격 기준 {formatShortDateTime(signal.price_as_of)}</p>
+                  {ma90Distance(signal.details) != null && <div>당시 MA90 대비 <Change value={ma90Distance(signal.details)}/></div>}
+                  <FreshnessDetails value={signal.freshness} category={category}/>
+                  <div className="flex justify-between items-center"><NaverChartBadge stock={signal}/>{actions(signal)}</div>
+                </div>
+              );
+              return (
+                <article className="space-panel @container/pick min-w-0 self-start p-1.5 @min-[520px]:p-2 @min-[820px]:p-4 space-y-2" key={signal.id}>
+                  <Link href={`/signals/${market === 'KR' ? 'kr/' : ''}${signal.stock_id}`} className="block font-semibold text-xs @min-[225px]/pick:text-base hover:underline truncate">{signal.name}</Link>
+                  <p className="truncate text-xs text-muted-foreground">{signal.symbol} · {signal.exchange || signal.market}</p>
+                  <CandleChart item={signal} {...previews.get(signal.stock_id)!} marker={{date: signal.signal_date, label: '신호'}}>{details}</CandleChart>
+                  <div className="@min-[225px]/pick:hidden text-center text-xs"><Change value={signal.return_percent}/></div>
+                  <div className="hidden @min-[225px]/pick:block">{details}</div>
+                </article>
+              );
+            })}
+          </div>
+        </div>
         <div ref={sentinel} className="border-t p-4 text-center space-y-2">
           <p className="text-xs text-muted-foreground" aria-live="polite">{signals.length.toLocaleString()} / {summary?.total.toLocaleString()}개 표시</p>
           {isFetchNextPageError ? <><p role="alert" className="text-sm text-destructive">다음 목록을 불러오지 못했습니다.</p><Button variant="outline" onClick={() => void fetchNextPage()}>다음 목록 다시 시도</Button></> : hasNextPage ? <Button variant="outline" disabled={isFetching} onClick={() => void fetchNextPage()}>{isFetchingNextPage ? '불러오는 중…' : '더 보기'}</Button> : <p className="text-xs text-muted-foreground">조건에 맞는 전체 신호를 확인했습니다.</p>}

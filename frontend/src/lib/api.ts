@@ -162,7 +162,7 @@ export interface WeeklyReport {
   missing_count: number;
 }
 
-export interface WeeklyCandle {
+export interface ChartCandle {
   ma200: number | null;
   date: string;
   open: number;
@@ -191,7 +191,7 @@ export interface WeeklyAverage {
 }
 
 export interface WeeklyPick {
-  chart?: WeeklyCandle[];
+  chart?: ChartCandle[];
   performance?: WeeklyPerformance;
   stock_id: number;
   rank: number | null;
@@ -282,6 +282,15 @@ function maPath(period: 90 | 200, market: Market) {
 }
 
 export const stockApi = {
+  getChartPreviews: async (ids: number[], asOf: string | undefined, signal: AbortSignal) => {
+    const params = new URLSearchParams();
+    ids.forEach(id => params.append('ids', String(id)));
+    if (asOf) params.set('as_of', asOf);
+    return (await api.get<Record<number, { symbol: string; market: string; chart: ChartCandle[] }>>(
+      '/api/stocks/chart-previews', { params, signal }
+    )).data;
+  },
+
   getStocks: async (params?: {
     market?: string;
     ranked_only?: boolean;

@@ -13,11 +13,18 @@ from app import schemas
 from app.constants import ETF_KEYWORDS
 from app.auth import get_current_user, get_admin_user
 
+from app.chart_previews import stock_previews
 from app.freshness import cache_epoch
 from app.cache import get_cache, set_cache
 logger = logging.getLogger(__name__)
 
 router = APIRouter(dependencies=[Depends(get_current_user)])
+
+
+@router.get("/api/stocks/chart-previews")
+def chart_previews(ids: List[int] = Query(..., min_length=1, max_length=30),
+                   as_of: Optional[date] = None, db: Session = Depends(get_db)):
+    return stock_previews(db, ids, as_of)
 
 
 @router.get("/api/stocks/search", response_model=schemas.StockListResponse)

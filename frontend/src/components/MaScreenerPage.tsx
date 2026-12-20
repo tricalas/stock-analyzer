@@ -57,7 +57,7 @@ export default function MaScreenerPage({ period, market = 'US' }: { period: 90 |
   const failed = dates.error || error;
   const handleChanged = () => { queryClient.invalidateQueries({ queryKey: ['stocks'] }); };
   return (
-    <AppLayout market={market}>
+    <AppLayout market={market} fullWidth>
       <div className="space-y-6">
         <div className="space-y-1">
           <h1 className="space-page-title">{marketName(market)} {period === 200 ? '200/90' : '90'}일선 스크리너</h1>
@@ -88,11 +88,11 @@ export default function MaScreenerPage({ period, market = 'US' }: { period: 90 |
             <p>등록 종목 {snapshot.target_count.toLocaleString()}개 중 {snapshot.evaluated_count.toLocaleString()}개 검증 · {period}일 미만 {snapshot.insufficient_count}개 · 일봉 누락/미확정 {snapshot.missing_count}개 · 가격 검증 대기 {snapshot.unverified_count}개</p>
             <p>비교자료가 부족하면 신규로 분류하지 않습니다. 제외·에러·삭제 태그는 내 목록에서 숨깁니다. 종목은 기록 당시 시총이 큰 순서입니다.</p>
             {snapshot.origin === 'reconstructed' && <p>과거 기록: 보유한 확정 일봉으로 재구성했습니다. 종목 구성과 시총은 재구성 당시 등록 정보를 사용합니다.</p>}
-            <p>차트 링크는 현재 네이버 차트를 엽니다. 태그는 현재 내 설정입니다.</p>
+            <p>미리보기는 기준일까지의 일봉을, 네이버 링크는 현재 차트를 보여줍니다. 태그는 현재 내 설정입니다.</p>
           </div>}
           {dates.data && dates.data.dates[0]?.session_date !== dates.data.expected_session && <p className="text-sm text-amber-600 dark:text-amber-400">{dates.data.expected_session} 기록을 준비 중입니다. 수집 완료 후 자동으로 반영됩니다.</p>}
         </div>
-        <div className="space-panel overflow-hidden">
+        <div className="min-w-0">
           {loading ? <div className="text-center py-20 text-sm text-muted-foreground">날짜별 기록을 불러오는 중...</div> : failed ? (
             <div className="text-center py-16 space-y-3"><p className="text-destructive">기록을 불러오지 못했습니다.</p><Button variant="outline" onClick={() => { dates.refetch(); refetch(); }}>다시 시도</Button></div>
           ) : stocks.length ? <>

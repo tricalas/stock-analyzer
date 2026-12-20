@@ -202,6 +202,53 @@ class WeeklyRecommendations(fixtures.Regressions):
         self.assertEqual(bars[-1]['ma90'],100)
         self.assertTrue(all(bar['ma200'] is None for bar in bars))
 
+    def test_stock_charts_batch_both_markets_and_respect_historical_cutoff(self):
+        prices, _ = self.ready()
+        other = Stock(market='KR', name='한국', symbol='005930')
+        self.db.add(other)
+        self.db.flush()
+        self.db.add(StockPriceHistory(stock_id=other.id,date=self.day,open_price=10,high_price=11,
+            low_price=9,close_price=10,volume=100,updated_at=session_close(self.day,'KR')))
+        self.db.commit()
+        url = '/api/stocks/chart-previews'
+        params = {'ids': [self.stock.id, other.id], 'as_of': str(self.day)}
+        self.assertEqual(self.client.get(url,params=params).status_code,401)
+        self.assertEqual(self.client.get(url,params={'ids':list(range(31))},headers=self.headers()).status_code,422)
+        with patch('app.chart_previews.latest_session',return_value=(self.day,None)):
+            def charts(day):
+                r=self.client.get(url,params={**params,'as_of':str(day)},headers=self.headers())
+                self.assertEqual(r.status_code,200,r.text)
+                return r.json()
+            result=charts(self.day)
+            bars=result[str(self.stock.id)]['chart']
+            self.assertEqual(len(bars),120)
+            self.assertAlmostEqual(bars[-1]['ma200'],100.75)
+            self.assertEqual(bars[-1]['ma90'],100)
+            self.assertEqual(result[str(other.id)]['chart'][-1]['close'],10)
+            prior=charts(self.day-timedelta(days=1))
+            self.assertEqual(prior[str(self.stock.id)]['chart'][-1]['close'],99)
+            self.assertEqual(prior[str(other.id)]['chart'],[])
+            prices[self.day].updated_at=session_close(self.day)-timedelta(minutes=1)
+            self.db.commit()
+            self.assertEqual(charts(self.day)[str(self.stock.id)]['chart'],[])
+            live=self.client.get(url,params={'ids':[self.stock.id]},headers=self.headers()).json()
+            self.assertEqual(live[str(self.stock.id)]['chart'][-1]['close'],99)
+            self.stock.history_precision_version=0
+            self.db.commit()
+            self.assertNotIn(str(self.stock.id),charts(self.day))
+
+    def test_older_price_break_keeps_newer_chart_without_crossing_the_break(self):
+        from app.chart_previews import stock_previews
+        prices, _ = self.ready()
+        days = screening_sessions(self.day)
+        self.change_close(prices[days[-151]], 210)
+        self.db.commit()
+        with patch('app.chart_previews.latest_session',return_value=(self.day,None)):
+            bars = stock_previews(self.db, [self.stock.id], self.day)[self.stock.id]['chart']
+        self.assertEqual(len(bars),120)
+        self.assertEqual(bars[-1]['ma90'],100)
+        self.assertIsNone(bars[-1]['ma200'])
+
     def test_week_close_and_holiday_boundaries(self):
         for now,expected in [(datetime(2026,12,11,21,19),date(2026,12,4)),(datetime(2026,12,11,21,21),self.day),
                             (datetime(2026,12,14,23),self.day),(datetime(2026,12,24,20),date(2026,12,24))]:
