@@ -197,7 +197,7 @@
     --gutter: clamp(6px, 1.2cqw, 16px);
     display: grid;
     gap: var(--gutter);
-    grid-template-columns: repeat(auto-fill, minmax(min(280px, (100% - 2 * var(--gutter)) / 3), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(360px, (100% - 2 * var(--gutter)) / 3), 1fr));
   }
 
   .space-panel {

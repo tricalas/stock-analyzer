@@ -31,7 +31,7 @@ function Candles({ bars, hit, marker, active, onMove }: {
   bars: ChartCandle[]; hit: number; marker?: string; active?: number; onMove?: (index: number) => void;
 }) {
   const width = onMove ? 660 : 320;
-  const height = onMove ? 280 : 152;
+  const height = onMove ? 280 : 184;
   const { x, y, step, candles, lines } = plot(bars, width, height);
   const hitX = x(hit);
   const labelX = Math.min(width - 27, hitX);
