@@ -115,6 +115,8 @@
 .panel h1 { font-size: 32px; line-height: 1.3; font-weight: 680; letter-spacing: -.05em; }
 .description { font-size: 15px; margin-top: 12px; color: var(--muted); letter-spacing: -.03em; line-height: 1.65; }
 .action { margin: 32px auto; min-height: 40px; font-size: 14px; }
+/* Match the Google button frame so the space around its rounded edges stays transparent. */
+.action iframe { color-scheme: light; }
 .action [role='status'] { min-height: 40px; gap: 8px; color: var(--muted); }
 .action [role='alert'] { color: #ffc2b7; }
 .action button { color: #f6f8ff; cursor: pointer; background: #ffffff0e; border: 1px solid #ffffff38; border-radius: 18px; padding: 7px 20px; margin-top: 8px; }
