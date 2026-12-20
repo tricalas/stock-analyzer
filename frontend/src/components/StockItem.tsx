@@ -7,8 +7,9 @@ import FreshnessDetails from './FreshnessDetails';
 import Link from 'next/link';
 import React, { useState, useEffect } from 'react';
 import { Stock, stockApi, Tag } from '@/lib/api';
-import { ArrowUpIcon, ArrowDownIcon, BarChart3, TrendingUp, TrendingDown, Trash2, Star, ThumbsDown, ShoppingCart, ThumbsUp, Eye, AlertCircle, RefreshCw, ChevronRight } from 'lucide-react';
-import { getNaverChartUrl, getNaverInfoUrl } from '@/lib/naverStock';
+import { ArrowUpIcon, ArrowDownIcon, TrendingUp, TrendingDown, Trash2, Star, ThumbsDown, ShoppingCart, ThumbsUp, Eye, AlertCircle, RefreshCw, ChevronRight } from 'lucide-react';
+import NaverChartBadge from './NaverChartBadge';
+import { getNaverInfoUrl } from '@/lib/naverStock';
 import { toast } from 'sonner';
 import { useTags } from '@/contexts/TagContext';
 import { useAuth } from '@/contexts/AuthContext';
@@ -224,18 +225,6 @@ const StockItem = React.memo<StockItemProps>(({
         )}
       </button>}
 
-      {/* Chart Link */}
-      <a
-        href={archived ? undefined : getNaverChartUrl(stock)}
-        target="_blank"
-        rel="noopener noreferrer"
-        onClick={(e) => e.stopPropagation()}
-        className="shrink-0 flex items-center gap-1 text-xs px-2 py-1 rounded-full border border-border text-muted-foreground hover:text-foreground transition-colors"
-      >
-        <BarChart3 className="h-3 w-3" />
-        네이버
-      </a>
-
       {/* Tag Buttons */}
       {availableTags.map((tag) => {
         const hasTag = stockTags.some(t => t.id === tag.id);
@@ -281,10 +270,13 @@ const StockItem = React.memo<StockItemProps>(({
         </div>
         {isSnapshot ? snapshotDetails : <FreshnessDetails value={stock.freshness} />}
         <div className="flex flex-wrap gap-1.5 border-t pt-3">{quickActions}</div>
-        {!archived && <div className="flex flex-wrap justify-between gap-2 text-xs text-muted-foreground">
-          {onShowChart && <button className="hover:underline" onClick={() => onShowChart(stock)}>시세 상세</button>}
-          {!isSnapshot && stock.market === 'US' && <Link className="hover:underline" href={`/backtest?stock_id=${stock.id}`}>백테스트</Link>}
-          <Link className="hover:underline" href={`/signals/${stock.market === 'KR' ? 'kr/' : ''}${stock.id}`}>상세 분석 ↗</Link>
+        {!archived && <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <NaverChartBadge stock={stock} />
+          <div className="flex flex-wrap gap-3 text-muted-foreground">
+            {onShowChart && <button className="hover:underline" onClick={() => onShowChart(stock)}>시세 상세</button>}
+            {!isSnapshot && stock.market === 'US' && <Link className="hover:underline" href={`/backtest?stock_id=${stock.id}`}>백테스트</Link>}
+            <Link className="hover:underline" href={`/signals/${stock.market === 'KR' ? 'kr/' : ''}${stock.id}`}>상세 분석 ↗</Link>
+          </div>
         </div>}
       </div>
     );
@@ -309,6 +301,7 @@ const StockItem = React.memo<StockItemProps>(({
           <p className={getTextColor(percent ?? 0)}>{formatPercent(percent)}</p>
           {isSnapshot && <p>{maPeriod}일 {formatPercent(maDistance ?? undefined)}</p>}
         </div>
+        {!archived && <div className="@min-[225px]/pick:hidden"><NaverChartBadge stock={stock} /></div>}
         <div className="hidden @min-[225px]/pick:block">{summary}</div>
       </article>
     );
@@ -381,7 +374,10 @@ const StockItem = React.memo<StockItemProps>(({
         </div>
 
         <div className="px-4 pb-2">{isSnapshot ? snapshotDetails : <FreshnessDetails value={stock.freshness}/>}{!isSnapshot && stock.market==='US' && <Link href={`/backtest?stock_id=${stock.id}`} className="text-xs underline text-muted-foreground">이 종목 백테스트</Link>}</div>
-        <div className="flex items-center gap-1 px-4 pb-3 overflow-x-auto scrollbar-none">{quickActions}</div>
+        <div className="flex items-center gap-1 px-4 pb-3 overflow-x-auto scrollbar-none">
+          {!archived && <NaverChartBadge stock={stock} />}
+          {quickActions}
+        </div>
       </div>
     );
   }
@@ -404,16 +400,7 @@ const StockItem = React.memo<StockItemProps>(({
             >
               {stock.name}
             </a>
-            <a
-              href={archived ? undefined : getNaverChartUrl(stock)}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={(e) => e.stopPropagation()}
-              className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded-full border border-border text-muted-foreground hover:text-foreground transition-colors"
-            >
-              <BarChart3 className="h-3 w-3" />
-              차트
-            </a>
+            {!archived && <NaverChartBadge stock={stock} />}
             {!isSnapshot && signalData?.signals?.length > 0 && (
               <Badge
                 variant="outline"

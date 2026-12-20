@@ -3,9 +3,10 @@
 import { marketCap, marketName, marketMoney } from '@/lib/market';
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { stockApi, Stock, Tag } from '@/lib/api';
-import { Search, X, TrendingUp, TrendingDown, Star, ThumbsDown, ShoppingCart, ThumbsUp, Eye, AlertCircle, Trash2, BarChart3, Loader2 } from 'lucide-react';
+import { Search, X, TrendingUp, TrendingDown, Star, ThumbsDown, ShoppingCart, ThumbsUp, Eye, AlertCircle, Trash2, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useTags } from '@/contexts/TagContext';
+import NaverChartBadge from './NaverChartBadge';
 import { getNaverChartUrl } from '@/lib/naverStock';
 import { useQueryClient } from '@tanstack/react-query';
 import { Input } from '@/components/ui/input';
@@ -358,28 +359,21 @@ const SearchBar = React.memo<SearchBarProps>(({ onStockSelect, market }) => {
                 <div className="flex items-start justify-between gap-4">
                   <div className="flex-1 min-w-0">
                     {/* 종목명 & 심볼 & 차트 버튼 */}
-                    <div className="flex items-center gap-2 mb-2">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mb-2">
                       <button
                         onClick={(e) => handleOpenChart(e, stock)}
-                        className="font-semibold text-foreground hover:text-primary hover:underline cursor-pointer transition-colors text-left truncate"
+                        className="max-w-full font-semibold text-foreground hover:text-primary hover:underline cursor-pointer transition-colors text-left truncate"
                       >
                         {highlightMatch(stock.name)}
                       </button>
                       <span className="text-sm text-muted-foreground font-mono flex-shrink-0">
                         {highlightMatch(stock.symbol)}
                       </span>
-                      <button
-                        onClick={(e) => handleOpenChart(e, stock)}
-                        className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs border border-border text-muted-foreground hover:text-foreground cursor-pointer transition-colors flex-shrink-0"
-                        title="차트 보기"
-                      >
-                        <BarChart3 className="h-3 w-3" />
-                        차트
-                      </button>
+                      <NaverChartBadge stock={stock} />
                     </div>
 
                     {/* 거래소 & 시가총액 */}
-                    <div className="flex items-center gap-2 text-xs text-muted-foreground mb-2">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground mb-2">
                       <Badge variant="secondary" className="font-medium">
                         {marketName(stock.market)} · {stock.exchange || stock.market}
                       </Badge>
@@ -423,7 +417,7 @@ const SearchBar = React.memo<SearchBarProps>(({ onStockSelect, market }) => {
                   </div>
 
                   {/* 가격 정보 */}
-                  <div className="flex flex-col items-end ml-4 flex-shrink-0">
+                  <div className="flex flex-col items-end flex-shrink-0">
                     {stock.current_price && (
                       <span className="font-mono font-semibold text-foreground">
                         {marketMoney(stock.current_price, stock.market)}

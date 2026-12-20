@@ -4,14 +4,14 @@ import { marketName, marketMoney, type Market } from '@/lib/market';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowUpRight, BarChart3, CalendarDays, LayoutGrid, ChartNoAxesCombined, Star } from 'lucide-react';
+import { ArrowUpRight, CalendarDays, LayoutGrid, ChartNoAxesCombined, Star } from 'lucide-react';
 import CandleChart from './CandleChart';
 import WeeklyResults, { WeeklyOverview } from './WeeklyResults';
 import AppLayout from '@/components/AppLayout';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { stockApi, WeeklyPick } from '@/lib/api';
-import { getNaverChartUrl } from '@/lib/naverStock';
+import NaverChartBadge from './NaverChartBadge';
 
 const percent = (value: number) => `${value > 0 ? '+' : ''}${value.toFixed(2)}%`;
 
@@ -52,8 +52,8 @@ function PickDetails({ item }: { item: WeeklyPick }) {
           <span>20일 일변동성 {item.daily_volatility.toFixed(2)}%</span>
         </div>
       </details>
-      <div className="flex justify-between items-center gap-3">
-        <a className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs hover:bg-accent" href={getNaverChartUrl(item)} target="_blank" rel="noopener noreferrer"><BarChart3 className="size-3.5" />네이버 차트</a>
+      <div className="flex flex-wrap justify-between items-center gap-3">
+        <NaverChartBadge stock={item} />
         {!item.is_archived && <Link href={`/signals/${item.market === 'KR' ? 'kr/' : ''}${item.stock_id}`} className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">상세 분석<ArrowUpRight className="size-3.5" /></Link>}
       </div>
     </>
@@ -87,6 +87,7 @@ function Pick({ item }: { item: WeeklyPick }) {
         <span className="block text-emerald-700 dark:text-emerald-400">{item.pattern.breakout_date.slice(5).replace('-', '/')} 돌파</span>
         <span>{percent(item.ma90_distance)}</span>
       </div>
+      <div className="@min-[225px]/pick:hidden"><NaverChartBadge stock={item} /></div>
       <div className="hidden @min-[225px]/pick:block space-y-3"><PickDetails item={item} /></div>
     </article>
   );

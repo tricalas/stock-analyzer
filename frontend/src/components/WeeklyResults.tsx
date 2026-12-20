@@ -1,3 +1,4 @@
+import NaverChartBadge from './NaverChartBadge';
 import { stockApi, type WeeklyPick, type WeeklyReport } from '@/lib/api';
 import { useQuery } from '@tanstack/react-query';
 import type { Market } from '@/lib/market';
@@ -107,7 +108,10 @@ export default function WeeklyResults({ items, weekEnd }: { items: WeeklyPick[];
           <div key={item.stock_id} className="grid grid-cols-4 @2xl:grid-cols-[2fr_repeat(4,1fr)] gap-x-1 sm:gap-x-2 gap-y-3 items-center p-3 sm:p-4 text-right text-xs sm:text-sm">
             <div className="col-span-4 @2xl:col-span-1 text-left min-w-0">
               <p className="truncate font-medium" title={item.name}>{item.rank}. {item.name}</p>
-              <p className="mt-0.5 text-xs text-muted-foreground">{item.symbol} · {marketMoney(item.close_price, item.market)}</p>
+              <div className="mt-1 flex flex-wrap items-center gap-2">
+                <span className="text-xs text-muted-foreground">{item.symbol} · {marketMoney(item.close_price, item.market)}</span>
+                <NaverChartBadge stock={item} />
+              </div>
             </div>
             {horizons.map(weeks => {
               const r = periodResult(item.performance, weeks);

@@ -131,7 +131,7 @@ export default function MarketSignals({ market }: { market: Market }) {
                   <p className="text-muted-foreground">가격 기준 {formatShortDateTime(signal.price_as_of)}</p>
                   {ma90Distance(signal.details) != null && <div>당시 MA90 대비 <Change value={ma90Distance(signal.details)}/></div>}
                   <FreshnessDetails value={signal.freshness} category={category}/>
-                  <div className="flex justify-between items-center"><NaverChartBadge stock={signal}/>{actions(signal)}</div>
+                  <div className="flex flex-wrap gap-1 justify-between items-center"><NaverChartBadge stock={signal}/>{actions(signal)}</div>
                 </div>
               );
               return (
@@ -140,6 +140,7 @@ export default function MarketSignals({ market }: { market: Market }) {
                   <p className="truncate text-xs text-muted-foreground">{signal.symbol} · {signal.exchange || signal.market}</p>
                   <CandleChart item={signal} {...previews.get(signal.stock_id)!} marker={{date: signal.signal_date, label: '신호'}}>{details}</CandleChart>
                   <div className="@min-[225px]/pick:hidden text-center text-xs"><Change value={signal.return_percent}/></div>
+                  <div className="@min-[225px]/pick:hidden"><NaverChartBadge stock={signal} /></div>
                   <div className="hidden @min-[225px]/pick:block">{details}</div>
                 </article>
               );
