@@ -18,7 +18,7 @@ DATABASE_URL=postgresql://<user>:<password>@<host>/<database>
 REDIS_URL=redis://:<password>@<host>:6379
 ENVIRONMENT=production
 SECRET_KEY=<unique-random-value-at-least-32-characters>
-SUPER_PIN=
+GOOGLE_CLIENT_ID=
 CORS_ORIGINS=https://tricalas.com,https://www.tricalas.com,https://stock-analyzer-tricalas.vercel.app
 APP_ROLE=api
 ENABLE_AUTO_HISTORY_COLLECTION=false
@@ -29,7 +29,7 @@ KIS_APP_SECRET=<configured-in-Railway>
 KIS_IS_MOCK=true
 ```
 
-Generate `SECRET_KEY` with `python -c 'import secrets; print(secrets.token_urlsafe(48))'`. Never commit generated keys, PINs, database dumps, or service credentials. Rotating the JWT key requires users to sign in again. `SUPER_PIN` is disabled when empty. Existing users and their PIN hashes are preserved.
+Generate `SECRET_KEY` with `python -c 'import secrets; print(secrets.token_urlsafe(48))'`. Never commit generated keys, database dumps, or service credentials. Rotating the JWT key requires users to sign in again. Only Google-linked sessions are accepted.
 
 The worker uses `APP_ROLE=worker` and `ENABLE_AUTO_HISTORY_COLLECTION=false`. The scheduler uses `APP_ROLE=scheduler`, `ENABLE_AUTO_HISTORY_COLLECTION=true` and `API_PUBLIC_URL` set to the API URL. Keep JWT, database, Redis and KIS settings consistent across services. The frontend needs `NEXT_PUBLIC_API_URL` set to the API URL above in Vercel.
 
@@ -147,7 +147,6 @@ links on change. The checkpoint belongs outside the vault.
    python -m app.google_login --user-id <기존_사용자_ID> --nickname '<기존_닉네임>'
    ```
 
-4. Railway API에 `GOOGLE_CLIENT_ID`를 지정하고 `GOOGLE_LOGIN_ONLY=false`, `SUPER_PIN=`으로 시작한다. API를 먼저 배포한 후 프론트엔드를 배포한다. Google을 설정하면 슈퍼 PIN은 비활성화된다. Google 설정이 비어 있는 초기 설치에서는 기존 PIN 방식이 유지된다.
-5. 별도 브라우저에서 관리자 Google 로그인을 확인한다. 기존 관심 종목과 권한이 유지되는지 확인한다. **설정 → 사용자 관리**에서 기존 일반 사용자의 Google 주소를 등록하고 새 사용자를 초대할 수 있다. 초대 메일은 발송되지 않는다. 새 Google 사용자는 PIN 없이 생성된다.
-6. [Google 토큰 검증 기준](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token)에 따라 첫 연결에는 검증된 Gmail 또는 Google Workspace 주소만 허용한다. 이후에는 Google의 고유 계정 ID인 `sub`로 식별한다. 첫 연결 시 기존 PIN 해시를 지우고 이전 PIN 세션을 거부한다. 연결이 끝난 계정은 이메일을 수정해 재연결할 수 없다.
-7. 모든 사용자 전환을 확인한 후 `GOOGLE_LOGIN_ONLY=true`로 설정해 전체 PIN 로그인을 끈다. 전환 중 문제가 생기면 이 값을 false로 되돌려 아직 연결하지 않은 사용자의 PIN 로그인을 허용할 수 있다. 이미 연결한 계정의 PIN은 복구되지 않으므로 Google 클라이언트 ID를 유지한다.
+4. Railway API에 `GOOGLE_CLIENT_ID`를 지정한다. Google 설정이 없으면 로그인이 비활성화된다. 빈 DB에 최초 관리자를 만들려면 백엔드 디렉터리에서 `python add_user.py <닉네임> --admin`을 실행하고 Google 주소를 입력한다.
+5. 별도 브라우저에서 관리자 Google 로그인을 확인한다. 기존 관심 종목과 권한이 유지되는지 확인한다. **설정 → 사용자 관리**에서 기존 일반 사용자의 Google 주소를 등록하고 새 사용자를 초대할 수 있다. 초대 메일은 발송되지 않는다.
+6. [Google 토큰 검증 기준](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token)에 따라 첫 연결에는 검증된 Gmail 또는 Google Workspace 주소만 허용한다. 이후에는 Google의 고유 계정 ID인 `sub`로 식별한다. 기존 PIN 세션은 모두 거부한다. 연결이 끝난 계정은 이메일을 수정해 재연결할 수 없다.

@@ -30,15 +30,14 @@ export default function UserManagement() {
   const [users, setUsers] = useState<User[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isAdding, setIsAdding] = useState(false);
-  const [newUser, setNewUser] = useState({ nickname: '', pin: '' });
+  const [nickname, setNickname] = useState('');
   const [email, setEmail] = useState('');
   const [existing, setExisting] = useState<User | null>(null);
-  const google = currentUser?.google_linked;
 
   function showForm(user: User | null) {
     setExisting(user);
     setEmail(user?.google_email || '');
-    setNewUser({ nickname: user?.nickname || '', pin: '' });
+    setNickname(user?.nickname || '');
     setIsAdding(true);
   }
 
@@ -61,37 +60,20 @@ export default function UserManagement() {
   };
 
   const handleAddUser = async () => {
-    if (google) {
-      if (!email.trim() || !newUser.nickname.trim()) {
-        toast.error('닉네임과 Google 이메일을 입력해 주세요.');
-        return;
-      }
-      if (!confirm(`${email.trim()} 계정에 ${newUser.nickname.trim()} 사용자의 접근 권한을 부여할까요?`)) return;
-      try {
-        await userApi.inviteGoogle(existing ? { user_id: existing.id, email: email.trim() }
-          : { nickname: newUser.nickname.trim(), email: email.trim() });
-        toast.success('Google 계정을 등록했습니다.');
-        setIsAdding(false);
-        await fetchUsers();
-      } catch (error: any) {
-        const message = error.response?.data?.detail;
-        toast.error(typeof message === 'string' ? message : 'Google 계정을 등록하지 못했습니다.');
-      }
+    if (!email.trim() || !nickname.trim()) {
+      toast.error('닉네임과 Google 이메일을 입력해 주세요.');
       return;
     }
-    if (!newUser.nickname.trim() || newUser.pin.length !== 6) {
-      toast.error('닉네임과 6자리 PIN을 입력해주세요.');
-      return;
-    }
-
+    if (!confirm(`${email.trim()} 계정에 ${nickname.trim()} 사용자의 접근 권한을 부여할까요?`)) return;
     try {
-      await userApi.createUser(newUser.nickname.trim(), newUser.pin);
-      toast.success('사용자가 생성되었습니다!');
-      setNewUser({ nickname: '', pin: '' });
+      await userApi.inviteGoogle(existing ? { user_id: existing.id, email: email.trim() }
+        : { nickname: nickname.trim(), email: email.trim() });
+      toast.success('Google 계정을 등록했습니다.');
       setIsAdding(false);
-      fetchUsers();
+      await fetchUsers();
     } catch (error: any) {
-      toast.error(error.response?.data?.detail || '사용자 생성에 실패했습니다.');
+      const message = error.response?.data?.detail;
+      toast.error(typeof message === 'string' ? message : 'Google 계정을 등록하지 못했습니다.');
     }
   };
 
@@ -140,34 +122,17 @@ export default function UserManagement() {
                 <Label>닉네임</Label>
                 <Input
                   disabled={!!existing}
-                  value={newUser.nickname}
-                  onChange={(e) => setNewUser({ ...newUser, nickname: e.target.value })}
+                  value={nickname}
+                  onChange={(e) => setNickname(e.target.value)}
                   placeholder="사용자 닉네임"
                   maxLength={50}
                 />
               </div>
-              {google ? <div className="space-y-2">
+              <div className="space-y-2">
                 <Label htmlFor="google-email">Google 이메일</Label>
                 <Input id="google-email" type="email" value={email} autoComplete="off" maxLength={254}
                   onChange={e => setEmail(e.target.value)} placeholder="Gmail 또는 Google Workspace" />
-              </div> : <div className="space-y-2">
-                <Label>PIN (6자리)</Label>
-                <Input
-                  type="password"
-                  value={newUser.pin}
-                  onChange={(e) => {
-                    const value = e.target.value.replace(/\D/g, '').slice(0, 6);
-                    setNewUser({ ...newUser, pin: value });
-                  }}
-                  placeholder="••••••"
-                  className="font-mono text-center"
-                  maxLength={6}
-                  inputMode="numeric"
-                />
-                <p className="text-xs text-muted-foreground text-center">
-                  {newUser.pin.length}/6
-                </p>
-              </div>}
+              </div>
             </div>
             <div className="flex gap-2 mt-4">
               <Button onClick={handleAddUser}>
@@ -177,7 +142,6 @@ export default function UserManagement() {
                 variant="outline"
                 onClick={() => {
                   setIsAdding(false);
-                  setNewUser({ nickname: '', pin: '' });
                 }}
               >
                 취소
@@ -257,7 +221,7 @@ export default function UserManagement() {
                     {formatDate(user.last_login)}
                   </TableCell>
                   <TableCell className="px-6 py-4 text-right">
-                    {google && !user.is_admin && !user.google_linked && (
+                    {!user.is_admin && !user.google_linked && (
                       <Button size="sm" variant="outline" onClick={() => showForm(user)}>
                         {user.google_email ? '이메일 수정' : 'Google 등록'}
                       </Button>
@@ -284,8 +248,7 @@ export default function UserManagement() {
       <Card className="bg-muted/50">
         <CardContent className="py-4">
           <p className="text-sm text-muted-foreground">
-            {google ? 'Gmail 또는 Google Workspace 주소를 등록하세요. 첫 Google 로그인 후에는 PIN 로그인이 차단되고 연결한 계정을 변경할 수 없습니다.'
-              : '관리자만 새로운 사용자를 생성할 수 있습니다. 사용자는 닉네임과 6자리 PIN으로 로그인할 수 있습니다.'}
+            Gmail 또는 Google Workspace 주소를 등록하세요. 첫 로그인 후에는 연결된 Google 계정을 변경할 수 없습니다.
           </p>
         </CardContent>
       </Card>

@@ -2,7 +2,6 @@ from datetime import datetime, timedelta
 from typing import Optional
 import jwt
 from jwt import InvalidTokenError as JWTError
-from passlib.context import CryptContext
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
@@ -10,25 +9,12 @@ from app.database import get_db
 from app.models import User
 from app.config import settings
 
-# Password hashing context
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
-
 # Bearer token scheme
 security = HTTPBearer(auto_error=False)
 
 # JWT settings
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_DAYS = 7
-
-
-def verify_pin(plain_pin: str, hashed_pin: str) -> bool:
-    """Verify a PIN against its hash"""
-    return pwd_context.verify(plain_pin, hashed_pin)
-
-
-def get_pin_hash(pin: str) -> str:
-    """Hash a PIN"""
-    return pwd_context.hash(pin)
 
 
 def create_access_token(data: dict, expires_delta: Optional[timedelta] = None):
@@ -75,25 +61,6 @@ def get_current_user(
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    # 슈퍼 관리자 토큰 체크
-    is_super = payload.get("is_super", False)
-    if not settings.GOOGLE_CLIENT_ID and settings.SUPER_PIN and is_super and user_token.startswith("super-admin-"):
-        # 임시 슈퍼 관리자 유저 객체 생성 (DB에 없지만 User 타입으로 반환)
-        from datetime import datetime
-
-        # User 모델의 인스턴스 생성 (DB에 저장하지 않음)
-        super_user = User(
-            id=0,
-            user_token=user_token,
-            nickname="슈퍼관리자",
-            timezone="Asia/Seoul",
-            pin_hash="",
-            is_admin=True,
-            created_at=datetime.utcnow(),
-            last_login=datetime.utcnow()
-        )
-        return super_user
-
     user = db.query(User).filter(User.user_token == user_token).first()
     if user is None:
         raise HTTPException(
@@ -102,10 +69,8 @@ def get_current_user(
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    # A PIN session issued before account linking must not survive the switch.
-    if user.google_linked or settings.GOOGLE_LOGIN_ONLY:
-        if not user.google_linked or payload.get("google_sub") != user.google_sub:
-            raise HTTPException(status_code=401, detail="Google sign-in required")
+    if not user.google_sub or payload.get("google_sub") != user.google_sub:
+        raise HTTPException(status_code=401, detail="Google sign-in required")
     return user
 
 

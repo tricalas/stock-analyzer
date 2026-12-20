@@ -26,7 +26,7 @@ class GoogleInvitation(BaseModel):
 @router.get("/providers")
 def providers(response: Response):
     response.headers["Cache-Control"] = "no-store"
-    return {"google_client_id": settings.GOOGLE_CLIENT_ID or None, "pin": not settings.GOOGLE_LOGIN_ONLY}
+    return {"google_client_id": settings.GOOGLE_CLIENT_ID or None, "pin": False}
 
 
 def check_origin(request: Request):

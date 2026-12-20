@@ -206,10 +206,7 @@ export default function ProfilePage() {
                 <Key className="w-5 h-5 text-primary" />
                 로그인 방법
               </CardTitle>
-              <CardDescription>
-                {user?.google_linked ? 'Google 계정으로 로그인합니다. 기존 PIN은 사용할 수 없습니다.'
-                  : '아이디와 6자리 PIN으로 로그인합니다.'}
-              </CardDescription>
+              <CardDescription>연결된 Google 계정으로 로그인합니다.</CardDescription>
             </CardHeader>
           </Card>
         </div>

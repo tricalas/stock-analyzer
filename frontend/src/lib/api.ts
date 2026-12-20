@@ -466,11 +466,6 @@ export const userApi = {
   inviteGoogle: async (data: { email: string; user_id: number } | { email: string; nickname: string }) =>
     (await api.post('/api/auth/users/google', data)).data,
 
-  createUser: async (nickname: string, pin: string) => {
-    const response = await api.post('/api/auth/register', { nickname, pin });
-    return response.data;
-  },
-
   deleteUser: async (userId: number) => {
     const response = await api.delete(`/api/auth/users/${userId}`);
     return response.data;

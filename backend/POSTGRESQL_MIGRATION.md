@@ -32,7 +32,7 @@ DATABASE_URL=postgresql://postgres:password@containers-us-west-xxx.railway.app:5
 
 # 기존 환경 변수들 (그대로 유지)
 SECRET_KEY=your-secret-key
-SUPER_PIN=999999
+GOOGLE_CLIENT_ID=<웹 클라이언트 ID>
 CORS_ORIGINS=http://localhost:3000,https://tricalas.com,https://www.tricalas.com
 PORT=8080
 ```
@@ -87,16 +87,14 @@ PORT=8080
    # 태그 목록 확인
    curl https://victorious-determination-production-dafc.up.railway.app/api/tags
 
-   # 로그인 테스트
-   curl -X POST https://victorious-determination-production-dafc.up.railway.app/api/auth/login \
-     -H "Content-Type: application/json" \
-     -d '{"nickname":"admin","pin":"999999"}'
+   # Google 로그인 설정 확인
+   curl https://victorious-determination-production-dafc.up.railway.app/api/auth/providers
    ```
 
 ## 5단계: 프론트엔드에서 확인
 
 1. https://tricalas.com 접속
-2. SUPER_PIN(999999)으로 로그인
+2. 등록된 Google 계정으로 로그인
 3. 태그, 즐겨찾기 등이 정상적으로 표시되는지 확인
 
 ## 주의사항

@@ -10,24 +10,24 @@ class Settings(BaseSettings):
     REDIS_URL: str = os.environ.get("REDIS_PRIVATE_URL") or os.environ.get("REDIS_URL") or "redis://localhost:6379"
     ENVIRONMENT: str = "development"
     SECRET_KEY: str = ""
-    SUPER_PIN: str = ""  # Disabled unless explicitly configured
     GOOGLE_CLIENT_ID: str = ""
-    GOOGLE_LOGIN_ONLY: bool = False
     CORS_ORIGINS: Union[List[str], str] = "http://localhost:3000"
+
+    @model_validator(mode="before")
+    @classmethod
+    def ignore_legacy_login_settings(cls, values):
+        # Older .env files may still include these keys. Neither can enable PIN access.
+        return {k: v for k, v in values.items() if k.upper() not in {"SUPER_PIN", "GOOGLE_LOGIN_ONLY"}}
 
     @model_validator(mode="after")
     def validate_security(self):
         self.GOOGLE_CLIENT_ID = self.GOOGLE_CLIENT_ID.strip()
-        if self.GOOGLE_LOGIN_ONLY and not self.GOOGLE_CLIENT_ID:
-            raise ValueError("GOOGLE_LOGIN_ONLY requires GOOGLE_CLIENT_ID")
         if self.GOOGLE_CLIENT_ID and not self.GOOGLE_CLIENT_ID.endswith(".apps.googleusercontent.com"):
             raise ValueError("Set GOOGLE_CLIENT_ID to the web OAuth client ID")
         weak_key = not self.SECRET_KEY or self.SECRET_KEY.startswith("your-secret")
         if self.ENVIRONMENT == "production":
             if weak_key or len(self.SECRET_KEY) < 32:
                 raise ValueError("Production requires a unique SECRET_KEY of at least 32 characters")
-            if self.SUPER_PIN == "999999":
-                raise ValueError("The default SUPER_PIN is not allowed in production; clear it to disable")
             if "*" in self.CORS_ORIGINS:
                 raise ValueError("Production requires explicit CORS origins")
         elif weak_key:

@@ -59,19 +59,12 @@ test('investment menu has matching US and Korean stock, weekly and MA90 links', 
   ]);
 });
 
-test('menu and detail destinations survive PIN sign-in', () => {
+test('menu and detail destinations survive Google sign-in', () => {
   for (const path of ['/stocks/kr', '/recommendations/kr', '/signals/kr', '/signals/kr/42', '/stocks', '/recommendations', '/signals', '/backtest', '/ma90', '/ma90/kr', '/ma200']) {
     const next = new URL(loginPath(path), 'https://example.test').searchParams.get('next');
     assert.equal(loginDestination(next), path);
   }
   assert.equal(loginDestination('//example.test'), '/stocks');
-});
-
-test('invalid PIN does not redirect away from login', async () => {
-  const state = browser();
-  globalThis.fetch = async () => new Response('{}', { status: 401 });
-  await apiFetch('https://example.test/api/auth/login', { method: 'POST' });
-  assert.equal(state.redirected(), null);
 });
 
 test('task completion is based on server status', async () => {

@@ -21,9 +21,7 @@ interface AuthContextType {
   user: User | null;
   token: string | null;
   loading: boolean;
-  login: (nickname: string, pin: string) => Promise<void>;
   loginGoogle: (credential: string, nonce: string) => Promise<void>;
-  register: (nickname: string, pin: string) => Promise<void>;
   logout: () => void;
   updateTimezone: (timezone: string) => Promise<void>;
   isAuthenticated: boolean;
@@ -76,11 +74,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const signIn = useCallback(async (method: 'login' | 'google', body: Record<string, string>) => {
-    const response = await fetch(API_BASE_URL + '/api/auth/' + method, {
+  const loginGoogle = useCallback(async (credential: string, nonce: string) => {
+    const response = await fetch(API_BASE_URL + '/api/auth/google', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
+      body: JSON.stringify({ credential, nonce }),
     });
     if (!response.ok) {
       const error = await response.json();
@@ -93,37 +91,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setToken(data.access_token);
     localStorage.setItem('auth_token', data.access_token);
   }, [queryClient]);
-
-  const login = (nickname: string, pin: string) => signIn('login', { nickname, pin });
-  const loginGoogle = useCallback((credential: string, nonce: string) =>
-    signIn('google', { credential, nonce }), [signIn]);
-
-  const register = async (nickname: string, pin: string) => {
-    try {
-      const response = await apiFetch(`${API_BASE_URL}/api/auth/register`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ nickname, pin }),
-      });
-
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.detail || 'Registration failed');
-      }
-
-      const data = await response.json();
-      await queryClient.cancelQueries();
-      queryClient.clear();
-      setUser(data.user);
-      setToken(data.access_token);
-      localStorage.setItem('auth_token', data.access_token);
-      router.replace('/stocks');
-    } catch (error: any) {
-      throw error;
-    }
-  };
 
   const logout = () => {
     void queryClient.cancelQueries();
@@ -169,9 +136,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         user,
         token,
         loading,
-        login,
         loginGoogle,
-        register,
         logout,
         updateTimezone,
         isAuthenticated: !!user && !!token,

@@ -23,6 +23,8 @@ class GoogleLogin(fixtures.Regressions):
 
     def setUp(self):
         super().setUp()
+        self.admin.google_sub = self.user.google_sub = None
+        self.db.commit()
         self.enterContext(patch.object(settings, 'GOOGLE_CLIENT_ID', self.client_id))
         self.enterContext(patch.object(settings, 'CORS_ORIGINS', [self.origin["Origin"]]))
         self.enterContext(patch("app.google_login._keys.get_signing_key_from_jwt",
@@ -47,8 +49,6 @@ class GoogleLogin(fixtures.Regressions):
     def test_binding_preserves_user_disables_pin_and_revokes_old_tokens(self):
         approve_email(self.db, self.user, 'member@gmail.com')
         old = self.headers(self.user)
-        pin = {'nickname': 'Member', 'pin': '123456'}
-        self.assertEqual(self.client.post('/api/auth/login', json=pin).status_code, 200)
         data = self.credential()
         response = self.client.post('/api/auth/google', json=data, headers=self.origin)
         self.assertEqual(response.status_code, 200, response.text)
@@ -58,7 +58,6 @@ class GoogleLogin(fixtures.Regressions):
         self.assertFalse(body['user']['is_admin'])
         self.assertEqual(self.client.get('/api/auth/me', headers=old).status_code, 401)
         self.assertEqual(self.client.get('/api/auth/me', headers={'Authorization': 'Bearer '+body['access_token']}).status_code, 200)
-        self.assertEqual(self.client.post('/api/auth/login', json=pin).status_code, 401)
         self.assertEqual(self.client.post('/api/auth/google', json=data, headers=self.origin).status_code, 401)
         self.assertEqual(self.login_google(sub='another').status_code, 403)
         self.assertEqual(self.login_google(email='renamed@gmail.com').status_code, 200)
@@ -80,7 +79,8 @@ class GoogleLogin(fixtures.Regressions):
     def test_only_google_admin_can_provision_users(self):
         path = '/api/auth/users/google'
         invitation = {'user_id': self.user.id, 'email': 'member@example.com'}
-        self.assertEqual(self.client.post(path, json=invitation, headers=self.headers()).status_code, 403)
+        self.assertEqual(self.client.post(path, json=invitation, headers=self.headers()).status_code, 401)
+        self.assertEqual(self.client.post(path, json=invitation, headers=self.headers(self.other)).status_code, 403)
         approve_email(self.db, self.admin, 'admin@gmail.com')
         admin = self.login_google(sub='admin-id', email='admin@gmail.com').json()
         headers = {'Authorization': 'Bearer '+admin['access_token']}
@@ -90,19 +90,14 @@ class GoogleLogin(fixtures.Regressions):
         self.assertEqual(self.client.post(path, json=invitation, headers=headers).status_code, 409)
         new = {'nickname': 'Invited', 'email': 'invite@gmail.com'}
         self.assertEqual(self.client.post(path, json=new, headers=headers).status_code, 200)
-        self.assertEqual(self.client.post('/api/auth/login', json={'nickname':'Invited','pin':'123456'}).status_code, 401)
         self.assertEqual(self.login_google(sub='invite-id', email=new['email']).status_code, 200)
 
     def test_google_only_mode_and_unconfigured_mode(self):
         with patch.object(settings, 'GOOGLE_CLIENT_ID', ''):
-            self.assertEqual(self.client.get('/api/auth/providers').json(), {'pin':True,'google_client_id':None})
+            self.assertEqual(self.client.get('/api/auth/providers').json(), {'pin':False,'google_client_id':None})
             self.assertEqual(self.client.post('/api/auth/google/nonce', headers=self.origin).status_code, 404)
-        with patch.object(settings, 'SUPER_PIN', '654321'):
-            self.assertEqual(self.client.post('/api/auth/login', json={'nickname':'Unknown','pin':'654321'}).status_code, 401)
-        with patch.object(settings, 'GOOGLE_LOGIN_ONLY', True):
-            self.assertFalse(self.client.get('/api/auth/providers').json()['pin'])
-            self.assertEqual(self.client.get('/api/auth/me', headers=self.headers()).status_code, 401)
-            self.assertEqual(self.client.post('/api/auth/login', json={'nickname':'Member','pin':'123456'}).status_code, 403)
+        self.assertFalse(self.client.get('/api/auth/providers').json()['pin'])
+        self.assertEqual(self.client.get('/api/auth/me', headers=self.headers()).status_code, 401)
 
 
 for _name in fixtures.Regressions.__dict__:

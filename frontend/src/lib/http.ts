@@ -19,7 +19,7 @@ export async function apiFetch(input: RequestInfo | URL, init: RequestInit = {})
   const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
   if (token && !headers.has('Authorization')) headers.set('Authorization', `Bearer ${token}`);
   const response = await fetch(input, { ...init, headers });
-  if (response.status === 401 && token && typeof window !== 'undefined' && !String(input).endsWith('/api/auth/login')) {
+  if (response.status === 401 && token && typeof window !== 'undefined') {
     localStorage.removeItem('auth_token');
     window.location.assign(loginPath(window.location.pathname));
   }

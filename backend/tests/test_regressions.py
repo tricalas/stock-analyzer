@@ -11,7 +11,7 @@ from unittest.mock import patch, MagicMock
 
 _TEMP = tempfile.TemporaryDirectory(prefix='stock-analyzer-tests-')
 os.environ.update(DATABASE_URL='sqlite:///' + _TEMP.name + '/tests.db', KIS_APP_KEY='', KIS_APP_SECRET='',
-                  SECRET_KEY='test-secret-key-only-for-isolated-regressions', SUPER_PIN='',
+                  SECRET_KEY='test-secret-key-only-for-isolated-regressions', GOOGLE_CLIENT_ID='',
                   ENABLE_AUTO_HISTORY_COLLECTION='false', ENVIRONMENT='test', REDIS_PRIVATE_URL='')
 
 from fastapi.testclient import TestClient
@@ -19,7 +19,7 @@ from sqlalchemy import create_engine, inspect, text
 import redis
 from app.database import Base, engine, SessionLocal
 from app.models import Stock, StockPriceHistory, StockSignal, User, StockTag
-from app.auth import create_access_token, get_pin_hash
+from app.auth import create_access_token
 from app.main import app
 from app.bootstrap import seed_default_tags
 from app.market_clock import latest_session
@@ -31,10 +31,6 @@ from app.config import Settings
 
 
 class Regressions(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.pin_hash = get_pin_hash('123456')
-
     def setUp(self):
         Base.metadata.drop_all(engine)
         Base.metadata.create_all(engine)
@@ -45,12 +41,10 @@ class Regressions(unittest.TestCase):
             getattr(cache, method).side_effect = redis.ConnectionError('offline test')
         from app.cache import invalidate_cache
         invalidate_cache()
-        from app.login_limits import _attempts
-        _attempts.clear()
         seed_default_tags(self.db)
-        self.admin = User(nickname='Admin', pin_hash=self.pin_hash, is_admin=True)
-        self.user = User(nickname='Member', pin_hash=self.pin_hash, is_admin=False)
-        self.other = User(nickname='Other', pin_hash=self.pin_hash, is_admin=False)
+        self.admin = User(nickname='Admin', pin_hash='', google_sub='google-Admin', is_admin=True)
+        self.user = User(nickname='Member', pin_hash='', google_sub='google-Member', is_admin=False)
+        self.other = User(nickname='Other', pin_hash='', google_sub='google-Other', is_admin=False)
         self.stock = Stock(symbol='TEST', name='Test stock', market='US', collection_rank=1, current_price=123.45,
                            history_precision_version=1, history_updated_at=datetime.utcnow())
         self.db.add_all([self.admin,self.user,self.other,self.stock]); self.db.commit()
@@ -62,7 +56,9 @@ class Regressions(unittest.TestCase):
         self.cache_patch.stop()
 
     def headers(self, user=None):
-        return {'Authorization':'Bearer '+create_access_token({'sub':(user or self.admin).user_token})}
+        user = user or self.admin
+        claims = {'sub': user.user_token, 'google_sub': user.google_sub}
+        return {'Authorization':'Bearer '+create_access_token(claims)}
 
     def history(self, count):
         self.db.add_all([StockPriceHistory(stock_id=self.stock.id, date=date.today()-timedelta(days=i),
@@ -190,18 +186,18 @@ class Regressions(unittest.TestCase):
         self.assertEqual(response.status_code,200)
         self.assertEqual(response.json(),[])
 
-    def test_login_and_disabled_super_pin(self):
-        response=self.client.post('/api/auth/login',json={'nickname':'Member','pin':'123456'})
-        self.assertEqual(response.status_code,200)
-        self.assertFalse(response.json()['user']['is_admin'])
-        self.assertEqual(self.client.post('/api/auth/login',json={'nickname':'Member','pin':'999999'}).status_code,401)
+    def test_pin_and_legacy_registration_routes_are_removed(self):
+        for path in ('login', 'register', 'users/create-direct'):
+            result = self.client.post('/api/auth/' + path, headers=self.headers(), json={})
+            # The DELETE-only users/{user_id} route also matches the former create-direct path.
+            self.assertEqual(result.status_code, 405 if path == 'users/create-direct' else 404)
 
-    def test_login_attempts_are_rate_limited(self):
-        for _ in range(10):
-            self.assertEqual(self.client.post('/api/auth/login',json={'nickname':'Member','pin':'000000'}).status_code,401)
-        response=self.client.post('/api/auth/login',json={'nickname':'Member','pin':'123456'})
-        self.assertEqual(response.status_code,429)
-        self.assertEqual(response.headers['Retry-After'],'600')
+    def test_pin_super_pin_and_wrong_google_sessions_are_rejected(self):
+        for claims in ({'sub': self.admin.user_token},
+                       {'sub': 'super-admin-test', 'is_super': True},
+                       {'sub': self.admin.user_token, 'google_sub': self.user.google_sub}):
+            response = self.client.get('/api/auth/me', headers={'Authorization':'Bearer '+create_access_token(claims)})
+            self.assertEqual(response.status_code, 401)
 
     def test_favorite_and_dislike_aliases_are_user_scoped(self):
         path=f'/api/stocks/{self.stock.id}'
@@ -343,7 +339,7 @@ class Regressions(unittest.TestCase):
         self.assertNotIn('access-control-allow-origin',denied.headers)
 
     def test_production_rejects_default_secrets(self):
-        for values in ({'SECRET_KEY':''},{'SUPER_PIN':'999999'},{'CORS_ORIGINS':'*'}):
+        for values in ({'SECRET_KEY':''},{'GOOGLE_CLIENT_ID':'invalid'},{'CORS_ORIGINS':'*'}):
             with self.subTest(values=values),self.assertRaises(ValueError):
                 Settings(_env_file=None,ENVIRONMENT='production',**values)
 
