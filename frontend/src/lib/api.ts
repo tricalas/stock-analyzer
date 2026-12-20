@@ -161,7 +161,30 @@ export interface WeeklyReport {
   missing_count: number;
 }
 
+export interface WeeklyCandle {
+  date: string;
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+  ma90: number | null;
+}
+
+export interface WeeklyPerformance {
+  returns: {
+    weeks: 1 | 4 | 12;
+    date: string;
+    percent: number | null;
+    status: 'pending' | 'ready' | 'missing';
+  }[];
+  through: string;
+  max_drawdown: number | null;
+  drawdown_status: 'pending' | 'tracking' | 'ready' | 'missing';
+}
+
 export interface WeeklyPick {
+  chart?: WeeklyCandle[];
+  performance?: WeeklyPerformance;
   stock_id: number;
   rank: number | null;
   symbol: string;
@@ -416,7 +439,7 @@ export const stockApi = {
     (await api.get<Ma90SnapshotResponse>(`${maPath(period, market)}/snapshots`, { params })).data,
 
   getRecommendationWeeks: async (market: string) => (await api.get<{ market: string; weeks: WeeklyReport[]; expected_week_end: string; history_preparation: { status: string; stage: string } | null }>('/api/recommendations/weeks', { params: { market } })).data,
-  getRecommendations: async (params: { market: string; week_end?: string; search?: string; include_history?: boolean }) =>
+  getRecommendations: async (params: { market: string; week_end?: string; search?: string; include_history?: boolean; include_insights?: boolean }) =>
     (await api.get<WeeklyRecommendationResponse>('/api/recommendations', { params })).data,
 
   getMa90Dates: async () => (await api.get<{ dates: MaSnapshot[]; expected_session: string }>('/api/ma90/dates')).data,

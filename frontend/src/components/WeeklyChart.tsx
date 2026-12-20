@@ -1,0 +1,114 @@
+'use client';
+
+import { useState, type PointerEvent } from 'react';
+import { Expand } from 'lucide-react';
+import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { marketMoney } from '@/lib/market';
+import type { WeeklyCandle, WeeklyPick } from '@/lib/api';
+
+function plot(bars: WeeklyCandle[], width: number, height: number) {
+  const step = (width - 18) / bars.length;
+  const min = Math.min(...bars.map(b => Math.min(b.low, b.ma90 ?? b.low)));
+  const max = Math.max(...bars.map(b => Math.max(b.high, b.ma90 ?? b.high)));
+  const x = (i: number) => +(9 + step * (i + 0.5)).toFixed(2);
+  const y = (price: number) => +(27 + (max - price) / (max - min || 1) * (height - 39)).toFixed(2);
+  // Batch by color so a gallery needs only four SVG paths for the daily candles per stock.
+  const candles = [{ wick: '', body: '' }, { wick: '', body: '' }];
+  let ma = '';
+  bars.forEach((b, i) => {
+    const candle = candles[b.close >= b.open ? 0 : 1];
+    const top = y(Math.max(b.open, b.close));
+    candle.wick += 'M' + x(i) + ',' + y(b.high) + 'V' + y(b.low);
+    candle.body += 'M' + x(i) + ',' + top + 'V' + Math.max(top + 0.7, y(Math.min(b.open, b.close)));
+    if (b.ma90 != null) ma += (bars[i - 1]?.ma90 == null ? 'M' : 'L') + x(i) + ',' + y(b.ma90);
+  });
+  return { x, y, step, candles, ma };
+}
+
+function Candles({ bars, hit, active, onMove }: {
+  bars: WeeklyCandle[]; hit: number; active?: number; onMove?: (index: number) => void;
+}) {
+  const width = onMove ? 660 : 320;
+  const height = onMove ? 280 : 152;
+  const { x, y, step, candles, ma } = plot(bars, width, height);
+  const hitX = x(hit);
+  const labelX = Math.min(width - 27, hitX);
+  function selectBar(event: PointerEvent<SVGSVGElement>) {
+    const rect = event.currentTarget.getBoundingClientRect();
+    const position = (event.clientX - rect.left) / rect.width * width;
+    onMove?.(Math.max(0, Math.min(bars.length - 1, Math.floor((position - 9) / step))));
+  }
+  return (
+    <svg viewBox={`0 0 ${width} ${height}`} className={onMove ? 'w-full cursor-crosshair touch-pan-y' : 'w-full'}
+      aria-hidden="true" onPointerMove={onMove && selectBar} onPointerDown={onMove && selectBar}>
+      {[0, 1, 2, 3].map(i => <path key={i} d={`M0 ${25 + (height - 36) * i / 3}H${width}`} stroke="currentColor" className="text-border" strokeDasharray="3 3" />)}
+      {candles.map(({ wick, body }, index) => (
+        <g key={index} stroke="currentColor" className={index === 0 ? 'text-rose-500' : 'text-blue-500'}>
+          <path d={wick} strokeWidth={onMove ? 1 : 0.8} />
+          <path d={body} strokeWidth={step * 0.74} />
+        </g>
+      ))}
+      <path d={ma} stroke="currentColor" className="text-violet-600 dark:text-violet-400" strokeWidth={onMove ? 2.5 : 1.8} fill="none" />
+      <g className="text-emerald-600 dark:text-emerald-400">
+        <path d={`M${hitX} 18V${height - 4}`} stroke="currentColor" strokeDasharray="3 2" />
+        <circle cx={hitX} cy={y(bars[hit].close)} r={onMove ? 5 : 3.6} fill="currentColor" stroke="var(--card)" strokeWidth="1.5" />
+        <rect x={labelX - 24} y="1" width="48" height="18" rx="5" fill="currentColor" fillOpacity=".13" />
+        <text x={labelX} y="14" fontWeight="600" fontSize="11" fill="currentColor" textAnchor="middle">첫 돌파</text>
+      </g>
+      {active != null && <g stroke="currentColor" opacity=".75">
+        <path d={`M${x(active)} 20V${height}M0 ${y(bars[active].close)}H${width}`} strokeDasharray="3 3" />
+        <circle cx={x(active)} cy={y(bars[active].close)} r="3" fill="var(--card)" />
+      </g>}
+    </svg>
+  );
+}
+
+function ExpandedChart({ bars, hit, market }: { bars: WeeklyCandle[]; hit: number; market: string }) {
+  const [active, setActive] = useState(hit);
+  const bar = bars[active] ?? bars[hit];
+  return (
+    <>
+      <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm tabular-nums" aria-live="polite">
+        <strong>{bar.date}</strong>
+        <span>시가 {marketMoney(bar.open, market)}</span><span>고가 {marketMoney(bar.high, market)}</span>
+        <span>저가 {marketMoney(bar.low, market)}</span><strong>종가 {marketMoney(bar.close, market)}</strong>
+        <span className="text-violet-600 dark:text-violet-400">90일선 {bar.ma90 == null ? '—' : marketMoney(bar.ma90, market)}</span>
+      </div>
+      <Candles bars={bars} hit={hit} active={active} onMove={setActive} />
+      <input type="range" className="w-full accent-violet-600" aria-label="거래일 선택" aria-valuetext={bar.date}
+        min="0" max={bars.length - 1} value={active} onChange={e => setActive(+e.target.value)} />
+      <div className="flex items-center justify-between text-xs text-muted-foreground">
+        <span>{bars[0].date}</span>
+        <button className="rounded-md bg-emerald-500/10 px-2 py-1.5 font-medium text-emerald-700 dark:text-emerald-400" onClick={() => setActive(hit)}>첫 돌파일로</button>
+        <span>{bars[bars.length - 1].date}</span>
+      </div>
+    </>
+  );
+}
+
+export default function WeeklyChart({ item }: { item: WeeklyPick }) {
+  const bars = item.chart ?? [];
+  const hit = bars.findIndex(b => b.date === item.pattern.breakout_date);
+  if (hit < 0) return <p className="grid aspect-[2/1] place-items-center rounded-lg bg-muted/40 p-3 text-xs text-muted-foreground">기준일 차트를 확인할 수 없습니다.</p>;
+  const last = bars[bars.length - 1];
+  return (
+    <Dialog>
+      <DialogTrigger asChild>
+        <button type="button" className="group block w-full rounded-lg bg-muted/25 px-1 py-2 ring-inset hover:ring-1 hover:ring-border"
+          aria-label={`${item.name} 차트 확대, ${item.pattern.breakout_date} 첫 돌파`}>
+          <Candles bars={bars} hit={hit} />
+          <span className="flex items-center justify-between px-2 text-[11px] tabular-nums text-muted-foreground">
+            <span>{bars[0].date.slice(5).replace('-', '/')}</span>
+            <span className="inline-flex items-center gap-1"><span className="h-0.5 w-4 bg-violet-600 dark:bg-violet-400" />90일선</span>
+            <span className="inline-flex items-center gap-1">{last.date.slice(5).replace('-', '/')}<Expand className="size-3.5 group-hover:text-foreground" /></span>
+          </span>
+        </button>
+      </DialogTrigger>
+      <DialogContent className="sm:max-w-3xl max-h-[90dvh] overflow-y-auto p-4 sm:p-6">
+        <DialogTitle className="pr-6">{item.name} · {item.symbol}</DialogTitle>
+        <DialogDescription>기준일까지 {bars.length}거래일 일봉 · 첫 돌파 {item.pattern.breakout_date}</DialogDescription>
+        <ExpandedChart bars={bars} hit={hit} market={item.market} />
+      </DialogContent>
+    </Dialog>
+  );
+}

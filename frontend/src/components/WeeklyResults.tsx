@@ -1,0 +1,72 @@
+import type { WeeklyPick } from '@/lib/api';
+import { marketMoney } from '@/lib/market';
+import { horizons, periodResult, summarizePicks } from '@/lib/weeklyPerformance';
+
+function ReturnValue({ value, pending }: { value?: number | null; pending?: boolean }) {
+  if (value == null) return <span className="text-xs font-normal text-muted-foreground">{pending ? '집계 전' : '자료 부족'}</span>;
+  return <span className={value > 0 ? 'text-rose-600 dark:text-rose-400' : value < 0 ? 'text-blue-600 dark:text-blue-400' : ''}>
+    {value > 0 && '+'}{value.toFixed(2)}%
+  </span>;
+}
+
+export default function WeeklyResults({ items, weekEnd }: { items: WeeklyPick[]; weekEnd: string }) {
+  const { picks, summaries } = summarizePicks(items);
+  if (!picks.length) return (
+    <div className="space-panel p-8 text-center text-sm text-muted-foreground">표시할 추천 종목이 없습니다. 순위 밖 돌파 기록은 성과에서 제외됩니다.</div>
+  );
+  const sample = picks.find(item => item.performance)?.performance;
+  if (!sample) return <p className="space-panel p-6 text-sm">추천 성과 데이터를 불러올 수 없습니다.</p>;
+  const tracking = periodResult(sample, 12)?.status === 'pending';
+  return (
+    <section className="space-y-4 tabular-nums">
+      <h2 className="font-semibold">추천 후 평균 수익률 <span className="text-sm font-normal text-muted-foreground">· 현재 목록 {picks.length}종목</span></h2>
+      <div className="grid grid-cols-3 gap-2 sm:gap-4">
+        {summaries.map(s => (
+          <div key={s.weeks} className="space-panel space-y-1 p-2 @md:p-5">
+            <p className="text-sm font-medium">{s.weeks}주 후</p>
+            <p className="text-xs text-muted-foreground">
+              <span className="hidden @md:inline">{s.date}</span>
+              <span className="@md:hidden">{s.date?.slice(5).replace('-', '/')}</span>
+            </p>
+            <p className="text-sm font-semibold @sm:text-base @md:text-2xl"><ReturnValue value={s.average} pending={s.pending} /></p>
+            {s.count > 0 && <p className="text-xs text-muted-foreground">
+              <span className="hidden @md:inline">{s.count}종목 중 {s.positive}종목 상승</span>
+              <span className="@md:hidden">상승 {s.positive}/{s.count}</span>
+            </p>}
+          </div>
+        ))}
+      </div>
+      <div className="space-panel divide-y text-sm">
+        <div className="hidden @2xl:grid grid-cols-[2fr_repeat(4,1fr)] gap-2 p-4 text-right text-xs text-muted-foreground">
+          <span className="text-left">종목 · 기준일 종가</span>
+          {horizons.map(weeks => <span key={weeks}>{weeks}주 후</span>)}
+          <span>최대 낙폭</span>
+        </div>
+        {picks.map(item => (
+          <div key={item.stock_id} className="grid grid-cols-4 @2xl:grid-cols-[2fr_repeat(4,1fr)] gap-x-1 sm:gap-x-2 gap-y-3 items-center p-3 sm:p-4 text-right text-xs sm:text-sm">
+            <div className="col-span-4 @2xl:col-span-1 text-left min-w-0">
+              <p className="truncate font-medium" title={item.name}>{item.rank}. {item.name}</p>
+              <p className="mt-0.5 text-xs text-muted-foreground">{item.symbol} · {marketMoney(item.close_price, item.market)}</p>
+            </div>
+            {horizons.map(weeks => {
+              const r = periodResult(item.performance, weeks);
+              return <div key={weeks}>
+                <span className="block text-muted-foreground @2xl:hidden mb-1">{weeks}주 후</span>
+                <ReturnValue value={r?.percent} pending={r?.status === 'pending'} />
+              </div>;
+            })}
+            <div>
+              <span className="block text-muted-foreground @2xl:hidden mb-1">최대 낙폭</span>
+              <ReturnValue value={item.performance?.max_drawdown} pending={item.performance?.drawdown_status === 'pending'} />
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="space-y-1 text-xs text-muted-foreground leading-relaxed">
+        <p>{weekEnd} 종가 대비 각 주 마지막 거래일의 종가 수익률입니다. 배당·비용은 반영하지 않으며, 평균은 검색 및 개인 필터 적용 후 집계 가능한 종목에 같은 비중을 둡니다.</p>
+        <p>최대 낙폭은 기준일 종가부터 {sample.through}까지 최대 12주간 각 종가가 이전 최고 종가에서 가장 크게 하락한 비율입니다. {tracking && '아직 12주가 지나지 않아 집계 중입니다.'}</p>
+        <p>집계 전은 해당 기간이 지나지 않은 경우입니다. 가격 누락이나 검증 문제로 계산할 수 없는 값은 자료 부족으로 표시합니다.</p>
+      </div>
+    </section>
+  );
+}

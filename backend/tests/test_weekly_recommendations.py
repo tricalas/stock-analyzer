@@ -5,6 +5,8 @@ from unittest.mock import patch
 from app.models import (Stock,StockPriceHistory,StockSignal,PipelineRun,PipelineItem,
     WeeklyBreakoutReport,WeeklyPatternReport,StockTag,StockTagAssignment)
 from app.freshness import session_close
+from app.market_clock import calendar
+from app.recommendation_insights import target_sessions
 from app.weekly_recommendations import (completed_week_session,screening_sessions,
     candidate_evidence,ensure_weekly_report,schedule_pattern_history,ranking_key,weekly_eligible,METHODOLOGY,HISTORY_SESSIONS)
 
@@ -54,7 +56,10 @@ class WeeklyRecommendations(fixtures.Regressions):
         self.db.commit()
         self.assertEqual(self.get(market='KR')['report']['source_run_id'], 'kr-source')
         self.assertEqual(self.get()['report']['source_run_id'], us.source_run_id)
-        picks = self.get(market='KR')['items']
+        picks = self.get(market='KR', include_insights=True)['items']
+        self.assertEqual(picks[0]['chart'][-1]['ma90'], 100)
+        self.assertEqual(target_sessions(date(2026,7,10), 'KR')[1], date(2026,7,16))
+        self.assertEqual(target_sessions(date(2026,7,10), 'US')[1], date(2026,7,17))
         self.assertEqual([(p['symbol'], p['market']) for p in picks], [('005930', 'KR')])
         sessions = screening_sessions(self.day, market='KR')
         self.assertEqual(len(sessions),HISTORY_SESSIONS)
@@ -66,6 +71,78 @@ class WeeklyRecommendations(fixtures.Regressions):
 
     def change_close(self,row,value):
         row.close_price=row.open_price=value;row.high_price=value+1;row.low_price=value-1
+
+    def insights(self, as_of):
+        with patch('app.recommendation_insights.latest_session', return_value=(as_of, None)):
+            return self.get(include_history=True, include_insights=True)['items'][0]
+
+    def add_follow_up(self):
+        days = [d.date() for d in calendar().sessions_in_range('2026-12-14', '2027-03-08')]
+        closes = {days[0]: 120, days[1]: 90, date(2026,12,18): 111.1,
+                  date(2027,1,8): 101, date(2027,3,5): 121.2, days[-1]: 85}
+        rows = {}
+        for d in days:
+            c = closes.get(d, 105)
+            rows[d] = StockPriceHistory(stock_id=self.stock.id, date=d, open_price=c,
+                close_price=c, high_price=c+1, low_price=c-1, updated_at=session_close(d))
+        self.db.add_all(rows.values())
+        self.db.commit()
+        return rows
+
+    def test_preview_and_performance_use_separate_time_windows(self):
+        self.ready()
+        self.publish()
+        self.add_follow_up()
+        self.assertNotIn('chart', self.get()['items'][0])
+        first = self.insights(self.day)
+        self.assertEqual(len(first['chart']), 120)
+        self.assertEqual(first['chart'][0]['ma90'], (100*90+150)/90)
+        self.assertEqual(first['chart'][-1]['date'], first['pattern']['breakout_date'])
+        self.assertEqual(first['chart'][-1]['ma90'], 100)
+        self.assertIsNone(first['performance']['max_drawdown'])
+        partial = self.insights(date(2026,12,18))['performance']
+        self.assertEqual([r['status'] for r in partial['returns']], ['ready','pending','pending'])
+        self.assertEqual(partial['drawdown_status'], 'tracking')
+        self.assertAlmostEqual(partial['max_drawdown'], -25)
+        last = self.insights(date(2027,3,8))
+        self.assertEqual(last['chart'], first['chart'])
+        perf = last['performance']
+        self.assertEqual(perf['through'], '2027-03-05')
+        self.assertEqual(perf['drawdown_status'], 'ready')
+        self.assertAlmostEqual(perf['max_drawdown'], -25)
+        for r, weeks, expected in zip(perf['returns'], [1,4,12], [10,0,20], strict=True):
+            self.assertEqual(r['weeks'], weeks)
+            self.assertAlmostEqual(r['percent'], expected)
+        self.assertEqual(target_sessions(date(2026,12,18), 'US')[1], date(2026,12,24))
+        self.assertEqual(target_sessions(date(2026,12,24), 'US')[1], date(2026,12,31))
+
+    def test_partial_data_cannot_impersonate_completed_performance(self):
+        prices, _ = self.ready()
+        self.publish()
+        rows = self.add_follow_up()
+        target = date(2026,12,18)
+        rows[target].updated_at = session_close(target) - timedelta(seconds=1)
+        self.db.commit()
+        perf = self.insights(date(2027,1,8))['performance']
+        self.assertEqual([r['status'] for r in perf['returns']], ['missing','ready','pending'])
+        self.assertIsNone(perf['returns'][0]['percent'])
+        self.assertIsNone(perf['max_drawdown'])
+        self.change_close(prices[self.day], 110)
+        self.db.commit()
+        revised = self.insights(date(2027,1,8))
+        self.assertEqual(revised['chart'], [])
+        self.assertEqual(revised['close_price'], 101)
+        self.assertIsNone(revised['performance']['returns'][1]['percent'])
+
+    def test_unranked_history_has_chart_only(self):
+        prices, _ = self.ready()
+        self.change_close(prices[self.day], 105)
+        self.db.commit()
+        self.publish()
+        item = self.insights(self.day)
+        self.assertIsNone(item['rank'])
+        self.assertEqual(item['chart'][-1]['close'], 105)
+        self.assertNotIn('performance', item)
 
     def test_week_close_and_holiday_boundaries(self):
         for now,expected in [(datetime(2026,12,11,21,19),date(2026,12,4)),(datetime(2026,12,11,21,21),self.day),

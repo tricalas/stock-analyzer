@@ -10,6 +10,7 @@ from app.database import get_db
 from app.models import Stock, StockTag, StockTagAssignment, User, PipelineRun
 from app.models import WeeklyBreakoutReport as Report, WeeklyBreakoutItem as Item
 from app.weekly_recommendations import ensure_weekly_report, completed_week_session, history_key, schedule_pattern_history
+from app.recommendation_insights import attach_insights
 from app.ma90_snapshots import SnapshotBusy
 
 router = APIRouter(prefix='/api/recommendations',dependencies=[Depends(get_current_user)])
@@ -31,12 +32,13 @@ def weeks(market:Literal['US','KR']='US',db:Session=Depends(get_db)):
 
 @router.get('')
 def recommendations(week_end:date|None=None,search:str=Query('',max_length=100),
-                    include_history:bool=False, market:Literal['US','KR']='US',db:Session=Depends(get_db),user:User=Depends(get_current_user)):
+                    include_history:bool=False, include_insights:bool=False,
+                    market:Literal['US','KR']='US',db:Session=Depends(get_db),user:User=Depends(get_current_user)):
     report = db.get(Report,(market,week_end)) if week_end else db.query(Report).filter_by(market=market).order_by(Report.week_end.desc()).first()
     if report is None:
         if week_end:raise HTTPException(404,'선택한 주의 추천 기록이 없습니다.')
         return {'market':market,'report':None,'items':[],'hidden_count':0,'total':0}
-    identity = and_(Stock.id==Item.stock_id,Stock.symbol==Item.symbol)
+    identity = and_(Stock.id==Item.stock_id,Stock.symbol==Item.symbol,Stock.market==Item.market)
     excluded = db.query(StockTagAssignment.id).join(StockTag,StockTag.id==StockTagAssignment.tag_id).filter(
         StockTagAssignment.stock_id==Stock.id,StockTagAssignment.user_token==user.user_token,
         StockTag.name.in_(['dislike','error','delete'])).exists()
@@ -49,6 +51,7 @@ def recommendations(week_end:date|None=None,search:str=Query('',max_length=100),
         term = search.strip().replace('\\','\\\\').replace('%','\\%').replace('_','\\_')
         query = query.filter(or_(Item.symbol.ilike('%'+term+'%',escape='\\'),Item.name.ilike('%'+term+'%',escape='\\')))
     items = []
+    stock_ids = []
     for row,stock in query.order_by(Item.rank).all():
         data = {c.name:getattr(row,c.name) for c in row.__table__.columns if c.name not in ('id','signals_json','pattern_json')}
         if row.rank > report.selected_count:
@@ -56,6 +59,10 @@ def recommendations(week_end:date|None=None,search:str=Query('',max_length=100),
         data.update(signals=json.loads(row.signals_json),pattern=json.loads(row.pattern_json),market=market,
                     is_archived=stock is None or not stock.is_active or stock.collection_paused)
         items.append(data)
+        if stock is not None:
+            stock_ids.append(stock.id)
+    if include_insights:
+        attach_insights(db, market, report.week_end, items, stock_ids)
     return {'market':market,'report':metadata(report),'items':items,'hidden_count':hidden,'total':len(items)}
 
 
