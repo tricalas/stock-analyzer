@@ -1,4 +1,5 @@
 import axios from 'axios';
+import type { Market } from './market';
 import type { Freshness } from './freshness';
 
 import { API_BASE_URL, loginPath } from './http';
@@ -119,6 +120,7 @@ export interface Stock {
 }
 
 export interface MaSnapshot {
+  market: Market;
   period: 90 | 200;
   periods: (90 | 200)[];
   session_date: string;
@@ -242,6 +244,10 @@ export interface CrawlingStatus {
   failed: number;
   total: number;
   message?: string;
+}
+
+function maPath(period: 90 | 200, market: Market) {
+  return `/api/ma${period}${market === 'KR' ? '/kr' : ''}`;
 }
 
 export const stockApi = {
@@ -405,9 +411,9 @@ export const stockApi = {
     return response.data;
   },
 
-  getMaDates: async (period: 90 | 200) => (await api.get<{ dates: MaSnapshot[]; expected_session: string }>(`/api/ma${period}/dates`)).data,
-  getMaSnapshot: async (period: 90 | 200, params: { session_date: string; mode: Ma90Mode; search: string; skip: number; limit: number }) =>
-    (await api.get<Ma90SnapshotResponse>(`/api/ma${period}/snapshots`, { params })).data,
+  getMaDates: async (period: 90 | 200, market: Market = 'US') => (await api.get<{ dates: MaSnapshot[]; expected_session: string }>(`${maPath(period, market)}/dates`)).data,
+  getMaSnapshot: async (period: 90 | 200, params: { session_date: string; mode: Ma90Mode; search: string; skip: number; limit: number }, market: Market = 'US') =>
+    (await api.get<Ma90SnapshotResponse>(`${maPath(period, market)}/snapshots`, { params })).data,
 
   getRecommendationWeeks: async (market: string) => (await api.get<{ market: string; weeks: WeeklyReport[]; expected_week_end: string; history_preparation: { status: string; stage: string } | null }>('/api/recommendations/weeks', { params: { market } })).data,
   getRecommendations: async (params: { market: string; week_end?: string; search?: string; include_history?: boolean }) =>

@@ -10,8 +10,8 @@ import { toast } from 'sonner';
 
 export const SOLAR_LINKS: {id: PlanetId; title: string; description: string; detail: string; href: string; accent: string}[] = [
   { id: 'earth', title: '전체 종목', description: '미국 주식 탐색', detail: '미국 시장의 종목을 검색하고 시가총액, 주가와 차트를 비교하세요.', href: '/stocks', accent: '#8ccaff' },
-  { id: 'mars', title: '90일', description: '이동평균 분석', detail: '90일 이동평균선을 기준으로 종목의 장기 흐름을 살펴보세요.', href: '/ma90', accent: '#ffb18d' },
-  { id: 'jupiter', title: '시그널', description: '매매 신호', detail: '수집된 가격 데이터와 기술적 지표를 바탕으로 시그널을 확인하세요.', href: '/signals', accent: '#edc69d' },
+  { id: 'mars', title: '미국 90일', description: '이동평균 분석', detail: '종가가 90일 이동평균선에서 ±2% 이내인 미국 종목을 확인하세요.', href: '/ma90', accent: '#ffb18d' },
+  { id: 'jupiter', title: '한국 90일', description: '이동평균 분석', detail: '종가가 90일 이동평균선에서 ±2% 이내인 한국 종목을 확인하세요.', href: '/ma90/kr', accent: '#edc69d' },
   { id: 'saturn', title: '관심 종목', description: '내 관심 목록', detail: '관심 태그를 지정한 종목을 모아보고 자세히 분석하세요.', href: '/tags/favorite', accent: '#f9da96' },
 ];
 

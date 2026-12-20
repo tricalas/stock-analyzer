@@ -107,12 +107,14 @@ class Ma200Snapshots(fixtures.Regressions):
 
     def test_one_period_failure_does_not_block_the_other(self):
         from app.monitoring import operational_tick
-        def generate(db,period):
-            if period==90:raise RuntimeError('isolated MA90 failure')
+        def generate(db, period, market):
+            if period == 90 and market == "US":raise RuntimeError('isolated MA90 failure')
             return True
         with patch('app.monitoring.probes',return_value=[]),patch('app.ma90_snapshots.ensure_daily_snapshot',side_effect=generate) as ensure:
             operational_tick()
-        self.assertEqual([c.kwargs['period'] for c in ensure.call_args_list],[90,200])
+        self.assertEqual([(c.kwargs['market'], c.kwargs['period']) for c in ensure.call_args_list],
+                         [('US', 90), ('US', 200), ('KR', 90)])
+        self.assertIsNone(self.db.get(OperationalAlert, 'ma90:snapshot:KR'))
         self.db.expire_all();self.assertEqual(self.db.get(OperationalAlert,'ma90:snapshot').status,'open')
         self.assertIsNone(self.db.get(OperationalAlert,'ma200:snapshot'))
 

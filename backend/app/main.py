@@ -45,3 +45,4 @@ def health():
 
 for module in (auth, tags, collection, maintenance, stocks, signals, tasks, admin, operations, research, ma90, ma200, recommendations):
     app.include_router(module.router)
+app.include_router(ma90.korean_router)

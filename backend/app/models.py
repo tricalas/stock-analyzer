@@ -106,8 +106,7 @@ class Stock(Base):
             return candidate
         return None
 
-class Ma90Snapshot(Base):
-    __tablename__ = 'ma90_snapshots'
+class _Ma90SnapshotFields:
     session_date = Column(Date, primary_key=True)
     comparison_date = Column(Date, nullable=False)
     origin = Column(String(20), nullable=False)
@@ -123,10 +122,16 @@ class Ma90Snapshot(Base):
     unknown_count = Column(Integer, nullable=False)
 
 
-class Ma90SnapshotItem(Base):
-    __tablename__ = 'ma90_snapshot_items'
+class Ma90Snapshot(_Ma90SnapshotFields, Base):
+    __tablename__ = 'ma90_snapshots'
+
+
+class KoreanMa90Snapshot(_Ma90SnapshotFields, Base):
+    __tablename__ = 'kr_ma90_snapshots'
+
+
+class _Ma90SnapshotItemFields:
     id = Column(Integer, primary_key=True)
-    session_date = Column(Date, ForeignKey('ma90_snapshots.session_date', ondelete='CASCADE'), nullable=False, index=True)
     # Logical reference: historical records survive removal of a tracked stock.
     stock_id = Column(Integer, nullable=False, index=True)
     symbol = Column(String(20), nullable=False)
@@ -143,7 +148,18 @@ class Ma90SnapshotItem(Base):
     comparison_ma90 = Column(Float)
     comparison_distance = Column(Float)
     weekly_status = Column(String(20), nullable=False)
+
+
+class Ma90SnapshotItem(_Ma90SnapshotItemFields, Base):
+    __tablename__ = 'ma90_snapshot_items'
+    session_date = Column(Date, ForeignKey('ma90_snapshots.session_date', ondelete='CASCADE'), nullable=False, index=True)
     __table_args__ = (UniqueConstraint('session_date', 'stock_id', name='uq_ma90_snapshot_stock'),)
+
+
+class KoreanMa90SnapshotItem(_Ma90SnapshotItemFields, Base):
+    __tablename__ = 'kr_ma90_snapshot_items'
+    session_date = Column(Date, ForeignKey('kr_ma90_snapshots.session_date', ondelete='CASCADE'), nullable=False, index=True)
+    __table_args__ = (UniqueConstraint('session_date', 'stock_id', name='uq_kr_ma90_snapshot_stock'),)
 
 
 class Ma200Snapshot(Base):

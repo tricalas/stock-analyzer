@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { stockApi, Stock, Ma90Mode } from '@/lib/api';
+import { marketName, type Market } from '@/lib/market';
 import StockTable from '@/components/StockTable';
 import AppLayout from '@/components/AppLayout';
 import { Target, CalendarDays } from 'lucide-react';
@@ -17,22 +18,22 @@ const modes: { value: Ma90Mode; label: string }[] = [
   { value: 'continuing', label: '지난주에도 충족' }, { value: 'unknown', label: '비교자료 부족' },
 ];
 
-export default function MaScreenerPage({ period }: { period: 90 | 200 }) {
+export default function MaScreenerPage({ period, market = 'US' }: { period: 90 | 200; market?: Market }) {
   const queryClient = useQueryClient();
   const [selectedDate, setSelectedDate] = useState('');
   const [mode, setMode] = useState<Ma90Mode>('new');
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
   const loadMoreRef = useRef<HTMLDivElement>(null);
-  const dates = useQuery({ queryKey: ['ma-dates', period, 'joint-v1'], queryFn: () => stockApi.getMaDates(period), refetchInterval: 60000 });
+  const dates = useQuery({ queryKey: ['ma-dates', market, period, 'joint-v1'], queryFn: () => stockApi.getMaDates(period, market), refetchInterval: 60000 });
   const sessionDate = selectedDate || dates.data?.dates[0]?.session_date || '';
   useEffect(() => {
     const timer = setTimeout(() => setSearch(searchInput.trim()), 250);
     return () => clearTimeout(timer);
   }, [searchInput]);
   const { data, isLoading, error, fetchNextPage, hasNextPage, isFetchingNextPage, refetch } = useInfiniteQuery({
-    queryKey: ['stocks', 'MA_SNAPSHOT', period, 'joint-v1', sessionDate, mode, search],
-    queryFn: ({ pageParam = 0 }) => stockApi.getMaSnapshot(period, { session_date: sessionDate, mode, search, skip: pageParam, limit: 20 }),
+    queryKey: ['stocks', 'MA_SNAPSHOT', market, period, 'joint-v1', sessionDate, mode, search],
+    queryFn: ({ pageParam = 0 }) => stockApi.getMaSnapshot(period, { session_date: sessionDate, mode, search, skip: pageParam, limit: 20 }, market),
     enabled: !!sessionDate,
     getNextPageParam: (lastPage, allPages) => {
       const loaded = allPages.reduce((sum, page) => sum + page.stocks.length, 0);
@@ -56,11 +57,11 @@ export default function MaScreenerPage({ period }: { period: 90 | 200 }) {
   const failed = dates.error || error;
   const handleChanged = () => { queryClient.invalidateQueries({ queryKey: ['stocks'] }); };
   return (
-    <AppLayout market="US">
+    <AppLayout market={market}>
       <div className="space-y-6">
         <div className="space-y-1">
-          <h1 className="space-page-title">미국 {period === 200 ? '200/90' : '90'}일선 스크리너</h1>
-          <p className="text-sm text-muted-foreground">미국 주식 · {period === 200 ? '기준일 종가가 200일선과 90일선 각각 ±2% 이내인 종목 (두 조건 동시 충족)' : '기준일 종가가 90거래일 이동평균선 ±2% 이내인 종목'}</p>
+          <h1 className="space-page-title">{marketName(market)} {period === 200 ? '200/90' : '90'}일선 스크리너</h1>
+          <p className="text-sm text-muted-foreground">{marketName(market)} 주식 · {period === 200 ? '기준일 종가가 200일선과 90일선 각각 ±2% 이내인 종목 (두 조건 동시 충족)' : '기준일 종가가 90거래일 이동평균선 ±2% 이내인 종목'}</p>
           <p className="text-sm text-muted-foreground">매 거래일 장 마감 후 수집이 끝나면 기록합니다. {period === 200 ? '주간 신규는 일주일 전에는 두 조건을 함께 충족하지 않았지만 기준일에는 둘 다 충족하는 종목입니다.' : '주간 신규는 일주일 전에는 조건 밖이었지만 기준일에는 충족하는 종목입니다.'}</p>
         </div>
         <div className="space-panel p-4 space-y-4">

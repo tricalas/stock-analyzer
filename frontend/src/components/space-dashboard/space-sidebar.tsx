@@ -22,7 +22,7 @@ function MenuGroup({ label, links }: { label: string; links: MenuLink[] }) {
       <SidebarGroupLabel>{label}</SidebarGroupLabel>
       <SidebarMenu>
         {links.map(({ title, href, icon: Icon, badge }) => {
-          const active = pathname === href || (href === "/signals" && /^\/signals\/\d+$/.test(pathname)) || (href === "/signals/kr" && pathname.startsWith("/signals/kr/"))
+          const active = pathname === href
           return (
             <SidebarMenuItem key={href}>
               <SidebarMenuButton asChild isActive={active} className="h-9">

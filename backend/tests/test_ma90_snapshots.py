@@ -17,10 +17,10 @@ class DatedMa90(fixtures.Regressions):
 
     def bars(self, stock=None, count=110, baseline_price=100):
         stock = stock or self.stock
-        sessions = calendar().sessions_in_range('2026-04-01', str(self.day))[-count:]
-        baseline = comparison_session(self.day)
+        sessions = calendar(stock.market).sessions_in_range('2026-04-01', str(self.day))[-count:]
+        baseline = comparison_session(self.day, stock.market)
         rows = [StockPriceHistory(stock_id=stock.id, date=s.date(), close_price=baseline_price if s.date()==baseline else 100,
-                    volume=123, updated_at=session_close(s.date())+timedelta(minutes=1)) for s in sessions]
+                    volume=123, updated_at=session_close(s.date(), stock.market)+timedelta(minutes=1)) for s in sessions]
         self.db.add_all(rows); self.db.commit()
         return {r.date:r for r in rows}
 
@@ -33,6 +33,48 @@ class DatedMa90(fixtures.Regressions):
         response = self.client.get('/api/ma90/snapshots?session_date='+str(self.day)+suffix, headers=self.headers(user))
         self.assertEqual(response.status_code, 200, response.text)
         return response.json()
+
+    def test_korean_screen_uses_krx_close_and_keeps_same_day_us_results_separate(self):
+        self.bars(baseline_price=110)
+        self.generate()
+        stock = Stock(symbol='005930', name='삼성전자', market='KR', collection_rank=1, history_precision_version=1)
+        self.db.add(stock)
+        self.db.commit()
+        prices = self.bars(stock, baseline_price=110)
+        close = session_close(self.day, 'KR')
+        prices[self.day].updated_at = close - timedelta(seconds=1)
+        self.assertEqual(evaluate(prices, self.day, market='KR')[0], 'missing')
+        prices[self.day].updated_at = close + timedelta(minutes=1)
+        now = close + timedelta(minutes=30)
+        self.db.add(PipelineRun(id='us', market='US', session_date=self.day, status='completed', completed_at=self.now))
+        self.db.commit()
+        self.assertFalse(ensure_daily_snapshot(self.db, self.now, market='KR'))
+        self.db.add(PipelineRun(id='kr', market='KR', session_date=self.day, status='completed', completed_at=now))
+        self.db.commit()
+        self.assertTrue(ensure_daily_snapshot(self.db, now, market='KR'))
+        self.db.commit()
+        self.assertFalse(ensure_daily_snapshot(self.db, now, market='KR'))
+        dates = self.client.get('/api/ma90/kr/dates', headers=self.headers()).json()['dates']
+        self.assertEqual((dates[0]['market'], dates[0]['target_count'], dates[0]['comparison_date']),
+                         ('KR', 1, '2026-11-26'))
+        path = '/api/ma90/kr/snapshots?search=삼성'
+        result = self.client.get(path, headers=self.headers()).json()
+        self.assertEqual(result['stats']['new'], 1)
+        item = result['stocks'][0]
+        self.assertEqual((item['symbol'], item['market'], item['ma_period']), ('005930', 'KR', 90))
+        self.assertEqual(self.get_list()['stocks'][0]['symbol'], 'TEST')
+        dislike = self.db.query(StockTag).filter_by(name='dislike').one()
+        self.db.add(StockTagAssignment(stock_id=stock.id, tag_id=dislike.id, user_token=self.user.user_token))
+        self.db.commit()
+        self.assertEqual(self.client.get(path, headers=self.headers(self.user)).json()['total'], 0)
+        self.assertEqual(self.client.get(path, headers=self.headers(self.other)).json()['total'], 1)
+
+    def test_korean_screen_rejects_closed_market_and_protects_rebuild(self):
+        with self.assertRaises(ValueError):
+            generate_snapshots(self.db, [date(2026, 7, 17)], now=self.now, market='KR')
+        self.assertEqual(self.client.get('/api/ma90/kr/dates').status_code, 401)
+        response = self.client.post('/api/ma90/kr/snapshots/rebuild', json={}, headers=self.headers(self.user))
+        self.assertEqual(response.status_code, 403)
 
     def test_weekly_compares_to_one_week_ago_not_previous_day_and_freezes_values(self):
         self.bars(baseline_price=110)
@@ -177,9 +219,10 @@ class DatedMa90(fixtures.Regressions):
         with tempfile.TemporaryDirectory() as tmp:
             target=create_engine('sqlite:///'+tmp+'/migration.db')
             upgrade_database(target);upgrade_database(target)
-            self.assertIn('ma90_snapshot_items',inspect(target).get_table_names())
+            for table in ('ma90_snapshot_items', 'kr_ma90_snapshots', 'kr_ma90_snapshot_items'):
+                self.assertIn(table, inspect(target).get_table_names())
             with target.connect() as connection:
-                self.assertEqual(connection.execute(text('select version_num from alembic_version')).scalar(),'0012_weekly_breakouts')
+                self.assertEqual(connection.execute(text('select version_num from alembic_version')).scalar(),'0013_kr_ma90_snapshots')
             target.dispose()
 
 # Reuse the isolated database fixture, without rediscovering its original tests.

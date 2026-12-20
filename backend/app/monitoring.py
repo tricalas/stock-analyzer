@@ -159,17 +159,19 @@ def operational_tick():
                     logger.exception('Broker unavailable; durable run remains queued: %s', run.id)
             # Snapshot failures retry independently of completed collection work.
             from app.ma90_snapshots import ensure_daily_snapshot, SnapshotBusy
-            for period in (90, 200):
+            for market, period in (('US', 90), ('US', 200), ('KR', 90)):
+                alert_key = f'ma{period}:snapshot' + (':KR' if market == 'KR' else '')
+                title = f'{market} {period}일선 기록 생성 지연'
                 try:
-                    ensure_daily_snapshot(db, period=period)
-                    alert(db, f'ma{period}:snapshot', f'{period}일선 기록 생성 지연', '', False)
+                    ensure_daily_snapshot(db, period=period, market=market)
+                    alert(db, alert_key, title, '', False)
                     db.commit()
                 except SnapshotBusy:
                     db.rollback()
                 except Exception:
                     db.rollback()
-                    logger.exception('MA%s snapshot generation will retry next tick', period)
-                    alert(db, f'ma{period}:snapshot', f'{period}일선 기록 생성 지연',
+                    logger.exception('%s MA%s snapshot generation will retry next tick', market, period)
+                    alert(db, alert_key, title,
                           '일자별 목록을 저장하지 못했습니다. 다음 상태 점검에서 자동으로 다시 시도합니다.', True)
                     db.commit()
             for market in ('US', 'KR'):
