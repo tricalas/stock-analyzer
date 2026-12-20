@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowUpRight, BarChart3, CalendarDays, LayoutGrid, ChartNoAxesCombined, Star } from 'lucide-react';
 import WeeklyChart from './WeeklyChart';
-import WeeklyResults from './WeeklyResults';
+import WeeklyResults, { WeeklyOverview } from './WeeklyResults';
 import AppLayout from '@/components/AppLayout';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -19,25 +19,9 @@ function elapsed(sessions: number) {
   return sessions === 0 ? '당일' : `${sessions}거래일 경과`;
 }
 
-function Pick({ item }: { item: WeeklyPick }) {
+function PickDetails({ item }: { item: WeeklyPick }) {
   return (
-    <article className="space-panel min-w-0 self-start p-4 space-y-3" aria-label={item.rank ? `${item.rank}위 ${item.name}` : item.name}>
-      <div className="flex justify-between items-center gap-2">
-        <div className="flex items-center gap-2 min-w-0">
-          {item.rank && <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-foreground text-background text-sm font-semibold tabular-nums">{item.rank}</span>}
-          <div className="min-w-0">
-            <h3 className="truncate font-semibold" title={item.name}>
-              {item.is_archived ? item.name : <Link className="hover:underline" href={`/signals/${item.market === 'KR' ? 'kr/' : ''}${item.stock_id}`}>{item.name}</Link>}
-            </h3>
-            <p className="truncate text-xs text-muted-foreground">{item.symbol} · {item.exchange ?? marketName(item.market)}</p>
-          </div>
-        </div>
-        <div className="text-right shrink-0">
-          <p className="font-semibold tabular-nums">{marketMoney(item.close_price, item.market)}</p>
-          <p className="text-xs text-muted-foreground">기준일 종가</p>
-        </div>
-      </div>
-      <WeeklyChart item={item} />
+    <>
       <div className="flex gap-1.5 flex-wrap items-center text-xs">
         <span className="font-medium text-emerald-700 dark:text-emerald-400">{item.pattern.breakout_date.slice(5).replace('-', '/')} 첫 돌파</span>
         <span className="text-muted-foreground">· {elapsed(item.pattern.sessions_since_breakout)}</span>
@@ -72,24 +56,63 @@ function Pick({ item }: { item: WeeklyPick }) {
         <a className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs hover:bg-accent" href={getNaverChartUrl(item)} target="_blank" rel="noopener noreferrer"><BarChart3 className="size-3.5" />네이버 차트</a>
         {!item.is_archived && <Link href={`/signals/${item.market === 'KR' ? 'kr/' : ''}${item.stock_id}`} className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">상세 분석<ArrowUpRight className="size-3.5" /></Link>}
       </div>
+    </>
+  );
+}
+
+function Pick({ item }: { item: WeeklyPick }) {
+  return (
+    <article className="space-panel @container/pick min-w-0 self-start p-1.5 @min-[520px]:p-2 @min-[820px]:p-4 space-y-2" aria-label={item.rank ? `${item.rank}위 ${item.name}` : item.name}>
+      <div className="@min-[225px]/pick:hidden text-center">
+        <h3 className="truncate text-xs font-semibold" title={item.name}>{item.rank && `${item.rank}. `}{item.market === 'US' ? item.symbol : item.name}</h3>
+        <p className="truncate text-[11px] text-muted-foreground tabular-nums">{marketMoney(item.close_price, item.market)}</p>
+      </div>
+      <div className="hidden @min-[225px]/pick:flex justify-between items-center gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          {item.rank && <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-foreground text-background text-sm font-semibold tabular-nums">{item.rank}</span>}
+          <div className="min-w-0">
+            <h3 className="truncate font-semibold" title={item.name}>
+              {item.is_archived ? item.name : <Link className="hover:underline" href={`/signals/${item.market === 'KR' ? 'kr/' : ''}${item.stock_id}`}>{item.name}</Link>}
+            </h3>
+            <p className="truncate text-xs text-muted-foreground">{item.symbol} · {item.exchange ?? marketName(item.market)}</p>
+          </div>
+        </div>
+        <div className="text-right shrink-0">
+          <p className="font-semibold tabular-nums">{marketMoney(item.close_price, item.market)}</p>
+          <p className="text-xs text-muted-foreground">기준일 종가</p>
+        </div>
+      </div>
+      <WeeklyChart item={item}><PickDetails item={item} /></WeeklyChart>
+      <div className="@min-[225px]/pick:hidden text-center text-[11px] leading-snug tabular-nums">
+        <span className="block text-emerald-700 dark:text-emerald-400">{item.pattern.breakout_date.slice(5).replace('-', '/')} 돌파</span>
+        <span>{percent(item.ma90_distance)}</span>
+      </div>
+      <div className="hidden @min-[225px]/pick:block space-y-3"><PickDetails item={item} /></div>
     </article>
   );
 }
 
 function SignalList({ items }: { items: WeeklyPick[] }) {
   const groups = [
-    { label: '이번 주 추천', items: items.filter(item => item.rank !== null) },
+    { label: '주간 추천 종목', items: items.filter(item => item.rank !== null) },
     { label: '최근 5거래일의 다른 첫 돌파', items: items.filter(item => item.rank === null && item.pattern.sessions_since_breakout < 5) },
     { label: '이전 첫 돌파 · 5~19거래일 경과', items: items.filter(item => item.rank === null && item.pattern.sessions_since_breakout >= 5) },
   ];
-  return groups.map(group => group.items.length > 0 && (
+  return <>
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground @min-[820px]:hidden">
+      <span className="text-violet-600 dark:text-violet-400">━ 90일선</span>
+      <span className="text-orange-600 dark:text-orange-400">━ 200일선</span>
+      <span>%는 90일선 이격률입니다.</span>
+    </div>
+    {groups.map(group => group.items.length > 0 && (
     <section key={group.label} className="space-y-3">
       <h2 className="font-semibold">{group.label} <span className="text-muted-foreground text-sm">{group.items.length}종목</span></h2>
-      <div className="grid grid-cols-1 @min-[570px]:grid-cols-2 @min-[860px]:grid-cols-3 gap-4">
+      <div className="weekly-gallery">
         {group.items.map(item => <Pick key={item.stock_id} item={item} />)}
       </div>
     </section>
-  ));
+  ))}
+  </>;
 }
 
 export default function MarketRecommendations({ market }: { market: Market }) {
@@ -104,14 +127,15 @@ export default function MarketRecommendations({ market }: { market: Market }) {
     return response;
   }, refetchInterval: 60000 });
   const week = selectedWeek || weeks.data?.weeks[0]?.week_end || '';
-  const result = useQuery({ queryKey: ['weekly-recommendations', 'ma90-first-breakout-v3', 'insights', market, week, search], enabled: !!week,
+  const result = useQuery({ queryKey: ['weekly-recommendations', 'ma90-first-breakout-v3', 'insights-ma200', market, week, search], enabled: !!week,
     queryFn: () => stockApi.getRecommendations({ market, week_end: week, search, include_history: true, include_insights: true }), refetchInterval: 60000 });
   useEffect(() => { const timer = setTimeout(() => setSearch(searchInput.trim()), 250); return () => clearTimeout(timer); }, [searchInput]);
   const report = result.data?.report;
   const failed = weeks.error || result.error;
   const loading = weeks.isLoading || (!!week && result.isLoading);
+  const content = loading ? <div className="py-16 text-center text-muted-foreground text-sm">주간 추천을 불러오는 중...</div> : failed ? <div className="rounded-xl border p-8 text-center space-y-3"><p>주간 추천을 불러오지 못했습니다.</p><Button variant="outline" onClick={() => { weeks.refetch(); result.refetch(); }}>다시 시도</Button></div> : result.data?.items.length ? (gallery ? <SignalList items={result.data.items} /> : <WeeklyResults items={result.data.items} weekEnd={week} />) : <div className="rounded-xl border p-8 text-center space-y-2"><p className="font-medium">{search ? '검색 결과가 없습니다' : !report ? '첫 주간 추천 발행을 기다리고 있습니다' : report.candidate_count === 0 ? '최근 20거래일에 조건을 충족한 첫 돌파가 없습니다' : '내 필터에 따라 표시할 종목이 없습니다'}</p><p className="text-sm text-muted-foreground">{!report ? '완료된 주의 가격과 시그널을 검증한 뒤 자동으로 표시합니다.' : '다른 주를 선택하거나 검색 조건을 확인해주세요.'}</p></div>;
   return (
-    <AppLayout market={market}>
+    <AppLayout market={market} fullWidth>
       <div className="@container space-y-5">
         <div className="space-y-2">
           <h1 className="space-page-title flex gap-2 items-center"><Star className="size-5" />{marketName(market)} 주간 추천</h1>
@@ -129,13 +153,18 @@ export default function MarketRecommendations({ market }: { market: Market }) {
             <label className="text-sm font-medium flex items-center gap-2 min-w-0"><CalendarDays className="hidden @xs:block size-4" /><span className="shrink-0">추천 주</span>
               <select aria-label="추천 주" className="bg-background border rounded-md min-w-0 px-2 py-2 text-sm max-w-full" value={week} onChange={e => setSelectedWeek(e.target.value)} disabled={!weeks.data?.weeks.length}>
                 {!week && <option value="">발행 대기 중</option>}
-                {weeks.data?.weeks.map((r, index) => <option key={r.week_end} value={r.week_end}>{r.week_start} 주{index === 0 ? ' (최신)' : ''}</option>)}
+                {weeks.data?.weeks.map((r, index) => <option key={r.week_end} value={r.week_end}>{r.week_start} 주{index === 0 ? ' (최신)' : r.parameters?.reconstructed ? ' (재구성)' : ''}</option>)}
               </select>
             </label>
             {selectedWeek && <Button variant="ghost" size="sm" onClick={() => setSelectedWeek('')}>최신 추천</Button>}
             <Input aria-label="추천 종목 검색" placeholder="종목명 또는 티커 검색" className="w-full @xl:w-44" value={searchInput} onChange={e => setSearchInput(e.target.value)} />
           </div>
           {report && <>
+            {report.parameters?.reconstructed && (
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                과거 재구성 · {report.parameters.universe === 'archived' ? '당시 수집 대상' : '당시 목록이 없어 재구성 시점의 수집 대상'} {report.target_count}종목에 기준일까지의 일봉을 적용했습니다.
+              </p>
+            )}
             <details className="text-xs text-muted-foreground">
               <summary className="cursor-pointer leading-5">기준일 {report.week_end} · 첫 돌파 {report.candidate_count}종목 중 {report.selected_count}종목 선정<span className="hidden @sm:inline"> · 집계 내역</span></summary>
               <div className="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -152,7 +181,12 @@ export default function MarketRecommendations({ market }: { market: Market }) {
           {weeks.data?.history_preparation && !report && <p className="text-sm text-muted-foreground">돌파 전 고점을 확인하기 위한 과거 일봉을 준비하고 있습니다. 수집과 재검증이 끝나면 표시됩니다.</p>}
           {weeks.data && weeks.data.weeks[0]?.week_end !== weeks.data.expected_week_end && <p className="text-sm text-amber-600 dark:text-amber-400">{weeks.data.expected_week_end} 기준 추천은 수집과 검증 완료 후 발행됩니다.</p>}
         </div>
-        {loading ? <div className="py-16 text-center text-muted-foreground text-sm">주간 추천을 불러오는 중...</div> : failed ? <div className="rounded-xl border p-8 text-center space-y-3"><p>주간 추천을 불러오지 못했습니다.</p><Button variant="outline" onClick={() => { weeks.refetch(); result.refetch(); }}>다시 시도</Button></div> : result.data?.items.length ? (gallery ? <SignalList items={result.data.items} /> : <WeeklyResults items={result.data.items} weekEnd={week} />) : <div className="rounded-xl border p-8 text-center space-y-2"><p className="font-medium">{search ? '검색 결과가 없습니다' : !report ? '첫 주간 추천 발행을 기다리고 있습니다' : report.candidate_count === 0 ? '최근 20거래일에 조건을 충족한 첫 돌파가 없습니다' : '내 필터에 따라 표시할 종목이 없습니다'}</p><p className="text-sm text-muted-foreground">{!report ? '완료된 주의 가격과 시그널을 검증한 뒤 자동으로 표시합니다.' : '다른 주를 선택하거나 검색 조건을 확인해주세요.'}</p></div>}
+        {gallery ? content : (
+          <div className="grid items-start gap-5 @min-[1190px]:grid-cols-[430px_minmax(0,1fr)]">
+            <WeeklyOverview market={market} reports={weeks.data?.weeks ?? []} search={search} week={week} selectWeek={setSelectedWeek} />
+            <div className="@container min-w-0" id="weekly-details">{content}</div>
+          </div>
+        )}
         <details className="space-panel p-4 text-sm">
           <summary className="font-medium cursor-pointer">선정 기준과 순위는 어떻게 정하나요?</summary>
           <div className="pt-3 space-y-2 text-muted-foreground leading-relaxed">
@@ -162,7 +196,7 @@ export default function MarketRecommendations({ market }: { market: Market }) {
             <p>첫 돌파 기록은 이후 주가가 90일선에서 멀어져도 남습니다. 주간 추천에만 최근 5거래일과 기준일 90일선 ±3% 조건을 적용합니다. 경과일은 돌파일을 0일로 계산합니다.</p>
             <p>최소 95거래일의 확정 일봉과 저점부터의 90일선이 필요합니다. 110거래일 미만이면 돌파를 확인할 수 있는 기간만 검사합니다. 고점 확인 기간이 252거래일보다 짧아도 확보한 종가로 하락폭과 첫 돌파를 모두 확인할 수 있으면 포함합니다.</p>
             <p>돌파일이 최근인 순서로 정렬하고, 같은 날에는 20일 평균 거래대금이 큰 종목을 우선합니다. 거래대금도 같으면 종목 코드순입니다. 추천 순위 밖의 종목도 첫 돌파 기록에서 조회할 수 있습니다.</p>
-            <p>일변동성은 최근 20거래일 종가 등락률의 표준편차입니다. 원본 종가로 계산한 기술적 후보이며, 순위는 예상 수익률이나 성공 확률을 뜻하지 않습니다. 갤러리는 기준일을 포함해 최대 120거래일의 일봉을 표시합니다. 네이버 차트와 상세 분석은 현재 데이터를 엽니다.</p>
+            <p>일변동성은 최근 20거래일 종가 등락률의 표준편차입니다. 원본 종가로 계산한 기술적 후보이며, 순위는 예상 수익률이나 성공 확률을 뜻하지 않습니다. 갤러리는 기준일을 포함해 최대 120거래일의 일봉을 표시합니다. 200일선은 200거래일의 종가가 쌓인 구간에서만 표시하며 선정에는 사용하지 않습니다. 네이버 차트와 상세 분석은 현재 데이터를 엽니다.</p>
           </div>
         </details>
       </div>

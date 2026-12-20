@@ -8,21 +8,23 @@ import type { WeeklyCandle, WeeklyPick } from '@/lib/api';
 
 function plot(bars: WeeklyCandle[], width: number, height: number) {
   const step = (width - 18) / bars.length;
-  const min = Math.min(...bars.map(b => Math.min(b.low, b.ma90 ?? b.low)));
-  const max = Math.max(...bars.map(b => Math.max(b.high, b.ma90 ?? b.high)));
+  const min = Math.min(...bars.map(b => Math.min(b.low, b.ma90 ?? b.low, b.ma200 ?? b.low)));
+  const max = Math.max(...bars.map(b => Math.max(b.high, b.ma90 ?? b.high, b.ma200 ?? b.high)));
   const x = (i: number) => +(9 + step * (i + 0.5)).toFixed(2);
   const y = (price: number) => +(27 + (max - price) / (max - min || 1) * (height - 39)).toFixed(2);
   // Batch by color so a gallery needs only four SVG paths for the daily candles per stock.
   const candles = [{ wick: '', body: '' }, { wick: '', body: '' }];
-  let ma = '';
+  const lines = { ma90: '', ma200: '' };
   bars.forEach((b, i) => {
     const candle = candles[b.close >= b.open ? 0 : 1];
     const top = y(Math.max(b.open, b.close));
     candle.wick += 'M' + x(i) + ',' + y(b.high) + 'V' + y(b.low);
     candle.body += 'M' + x(i) + ',' + top + 'V' + Math.max(top + 0.7, y(Math.min(b.open, b.close)));
-    if (b.ma90 != null) ma += (bars[i - 1]?.ma90 == null ? 'M' : 'L') + x(i) + ',' + y(b.ma90);
+    for (const key of ['ma90', 'ma200'] as const) {
+      if (b[key] != null) lines[key] += (bars[i - 1]?.[key] == null ? 'M' : 'L') + x(i) + ',' + y(b[key]);
+    }
   });
-  return { x, y, step, candles, ma };
+  return { x, y, step, candles, lines };
 }
 
 function Candles({ bars, hit, active, onMove }: {
@@ -30,7 +32,7 @@ function Candles({ bars, hit, active, onMove }: {
 }) {
   const width = onMove ? 660 : 320;
   const height = onMove ? 280 : 152;
-  const { x, y, step, candles, ma } = plot(bars, width, height);
+  const { x, y, step, candles, lines } = plot(bars, width, height);
   const hitX = x(hit);
   const labelX = Math.min(width - 27, hitX);
   function selectBar(event: PointerEvent<SVGSVGElement>) {
@@ -48,7 +50,8 @@ function Candles({ bars, hit, active, onMove }: {
           <path d={body} strokeWidth={step * 0.74} />
         </g>
       ))}
-      <path d={ma} stroke="currentColor" className="text-violet-600 dark:text-violet-400" strokeWidth={onMove ? 2.5 : 1.8} fill="none" />
+      {lines.ma200 && <path d={lines.ma200} stroke="currentColor" className="text-orange-500 dark:text-orange-400" strokeWidth={onMove ? 2.5 : 1.8} fill="none" />}
+      <path d={lines.ma90} stroke="currentColor" className="text-violet-600 dark:text-violet-400" strokeWidth={onMove ? 2.5 : 1.8} fill="none" />
       <g className="text-emerald-600 dark:text-emerald-400">
         <path d={`M${hitX} 18V${height - 4}`} stroke="currentColor" strokeDasharray="3 2" />
         <circle cx={hitX} cy={y(bars[hit].close)} r={onMove ? 5 : 3.6} fill="currentColor" stroke="var(--card)" strokeWidth="1.5" />
@@ -73,6 +76,7 @@ function ExpandedChart({ bars, hit, market }: { bars: WeeklyCandle[]; hit: numbe
         <span>시가 {marketMoney(bar.open, market)}</span><span>고가 {marketMoney(bar.high, market)}</span>
         <span>저가 {marketMoney(bar.low, market)}</span><strong>종가 {marketMoney(bar.close, market)}</strong>
         <span className="text-violet-600 dark:text-violet-400">90일선 {bar.ma90 == null ? '—' : marketMoney(bar.ma90, market)}</span>
+        <span className="text-orange-600 dark:text-orange-400">200일선 {bar.ma200 == null ? '이력 부족' : marketMoney(bar.ma200, market)}</span>
       </div>
       <Candles bars={bars} hit={hit} active={active} onMove={setActive} />
       <input type="range" className="w-full accent-violet-600" aria-label="거래일 선택" aria-valuetext={bar.date}
@@ -86,28 +90,32 @@ function ExpandedChart({ bars, hit, market }: { bars: WeeklyCandle[]; hit: numbe
   );
 }
 
-export default function WeeklyChart({ item }: { item: WeeklyPick }) {
+export default function WeeklyChart({ item, children }: { item: WeeklyPick; children: React.ReactNode }) {
   const bars = item.chart ?? [];
   const hit = bars.findIndex(b => b.date === item.pattern.breakout_date);
-  if (hit < 0) return <p className="grid aspect-[2/1] place-items-center rounded-lg bg-muted/40 p-3 text-xs text-muted-foreground">기준일 차트를 확인할 수 없습니다.</p>;
+
   const last = bars[bars.length - 1];
   return (
     <Dialog>
       <DialogTrigger asChild>
-        <button type="button" className="group block w-full rounded-lg bg-muted/25 px-1 py-2 ring-inset hover:ring-1 hover:ring-border"
+        <button type="button" className="group block w-full rounded-lg bg-muted/25 py-1 @min-[225px]/pick:px-1 @min-[225px]/pick:py-2 ring-inset hover:ring-1 hover:ring-border"
           aria-label={`${item.name} 차트 확대, ${item.pattern.breakout_date} 첫 돌파`}>
+          {hit < 0 ? <span className="block py-3 text-xs text-muted-foreground">차트 없음</span> : <>
           <Candles bars={bars} hit={hit} />
-          <span className="flex items-center justify-between px-2 text-[11px] tabular-nums text-muted-foreground">
+          <span className="hidden @min-[225px]/pick:flex items-center justify-between px-1 text-[11px] tabular-nums text-muted-foreground">
             <span>{bars[0].date.slice(5).replace('-', '/')}</span>
             <span className="inline-flex items-center gap-1"><span className="h-0.5 w-4 bg-violet-600 dark:bg-violet-400" />90일선</span>
+            <span className="inline-flex items-center gap-1"><span className="h-0.5 w-4 bg-orange-500 dark:bg-orange-400" />200일선{last.ma200 == null && ' —'}</span>
             <span className="inline-flex items-center gap-1">{last.date.slice(5).replace('-', '/')}<Expand className="size-3.5 group-hover:text-foreground" /></span>
           </span>
+          </>}
         </button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-3xl max-h-[90dvh] overflow-y-auto p-4 sm:p-6">
         <DialogTitle className="pr-6">{item.name} · {item.symbol}</DialogTitle>
-        <DialogDescription>기준일까지 {bars.length}거래일 일봉 · 첫 돌파 {item.pattern.breakout_date}</DialogDescription>
-        <ExpandedChart bars={bars} hit={hit} market={item.market} />
+        <DialogDescription>{hit < 0 ? '차트 이력 부족' : `기준일까지 ${bars.length}거래일 일봉`} · 첫 돌파 {item.pattern.breakout_date}</DialogDescription>
+        {hit >= 0 && <ExpandedChart bars={bars} hit={hit} market={item.market} />}
+        {children}
       </DialogContent>
     </Dialog>
   );

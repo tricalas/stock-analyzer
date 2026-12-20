@@ -1,5 +1,9 @@
 """MA90 breakouts, close boundaries, source gating and immutable personal views."""
 import test_regressions as fixtures
+from collections import Counter
+import json
+from app.backfill_weekly import plan, prior_weeks
+from app.weekly_recommendations import publish_report
 from datetime import date,datetime,timedelta
 from unittest.mock import patch
 from app.models import (Stock,StockPriceHistory,StockSignal,PipelineRun,PipelineItem,
@@ -99,6 +103,8 @@ class WeeklyRecommendations(fixtures.Regressions):
         self.assertEqual(first['chart'][0]['ma90'], (100*90+150)/90)
         self.assertEqual(first['chart'][-1]['date'], first['pattern']['breakout_date'])
         self.assertEqual(first['chart'][-1]['ma90'], 100)
+        self.assertAlmostEqual(first['chart'][0]['ma200'],100.75)
+        self.assertAlmostEqual(first['chart'][-1]['ma200'],100.75)
         self.assertIsNone(first['performance']['max_drawdown'])
         partial = self.insights(date(2026,12,18))['performance']
         self.assertEqual([r['status'] for r in partial['returns']], ['ready','pending','pending'])
@@ -143,6 +149,58 @@ class WeeklyRecommendations(fixtures.Regressions):
         self.assertIsNone(item['rank'])
         self.assertEqual(item['chart'][-1]['close'], 105)
         self.assertNotIn('performance', item)
+
+    def test_backfill_prior_weeks_only_and_personal_performance(self):
+        _, source = self.ready()
+        self.db.add(PipelineItem(run_id=source.id, stock_id=self.stock.id))
+        anchor = date(2026,12,18)
+        publish_report(self.db, 'US', anchor, 'existing', 1, Counter(), [])
+        self.db.commit()
+        original = self.get()
+        self.add_follow_up()
+        plans = plan(self.db, 'US', anchor)
+        self.assertEqual(len(plans), 12)
+        self.assertEqual(plans[0]['end'], date(2026,9,25))
+        self.assertEqual(prior_weeks(anchor,'KR')[0], date(2026,9,23))
+        self.assertEqual(plans[0]['universe'], 'current')
+        self.assertEqual(plans[-1]['universe'], 'archived')
+        self.assertEqual(plans[-1]['source_id'], source.id)
+        self.assertEqual(plans[-1]['picks'][0]['close_price'], 101)
+        for week in plans:
+            report = publish_report(self.db, **week)
+            self.assertTrue(json.loads(report.parameters_json)['reconstructed'])
+        self.db.commit()
+        self.assertEqual(self.get(), original)
+        self.assertEqual(plan(self.db, 'US', anchor), [])
+        endpoint = '/api/recommendations/performance'
+        self.assertEqual(self.client.get(endpoint).status_code, 401)
+        def summary(**params):
+            with patch('app.recommendation_insights.latest_session',return_value=(anchor,None)):
+                resp = self.client.get(endpoint, params=params, headers=self.headers())
+                self.assertEqual(resp.status_code,200,resp.text)
+                return resp.json()['weeks']
+        weeks = summary()
+        self.assertEqual(len(weeks),12)
+        self.assertEqual(weeks[0]['week_end'],str(self.day))
+        self.assertAlmostEqual(weeks[0]['returns'][0]['percent'],10)
+        self.assertEqual(weeks[0]['returns'][1]['status'],'pending')
+        self.assertEqual(summary(market='KR'),[])
+        self.assertEqual(summary(search='no-match')[0]['count'],0)
+        tag = self.db.query(StockTag).filter_by(name='dislike').one()
+        self.db.add(StockTagAssignment(stock_id=self.stock.id,tag_id=tag.id,user_token=self.admin.user_token))
+        self.db.commit()
+        self.assertEqual(summary()[0]['count'],0)
+        self.assertIsNone(summary()[0]['returns'][0]['percent'])
+
+    def test_short_history_still_shows_ma90_without_an_invented_ma200(self):
+        self.ready()
+        self.publish()
+        days = screening_sessions(self.day)
+        self.db.query(StockPriceHistory).filter(StockPriceHistory.date < days[-199]).delete(synchronize_session=False)
+        self.db.commit()
+        bars = self.insights(self.day)['chart']
+        self.assertEqual(bars[-1]['ma90'],100)
+        self.assertTrue(all(bar['ma200'] is None for bar in bars))
 
     def test_week_close_and_holiday_boundaries(self):
         for now,expected in [(datetime(2026,12,11,21,19),date(2026,12,4)),(datetime(2026,12,11,21,21),self.day),

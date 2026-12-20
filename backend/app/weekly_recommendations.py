@@ -201,9 +201,7 @@ def ensure_weekly_report(db, now=None, market='US'):
     end = completed_week_session(now, market)
     if db.get(Report, (market,end)) is not None:
         return False
-    if db.bind.dialect.name=='postgresql' and not db.execute(text('SELECT pg_try_advisory_xact_lock(:lock)'),
-            {'lock': 813452906 if market == 'US' else 813452913}).scalar():
-        raise SnapshotBusy('Weekly report generation is already running')
+    lock_weekly_reports(db, market)
     if db.get(Report, (market,end)) is not None:
         return False
     source = completed_source(db, market, end)
@@ -226,6 +224,17 @@ def ensure_weekly_report(db, now=None, market='US'):
         if evidence is not None:
             picks.append(dict(stock_id=stock.id, symbol=stock.symbol, name=stock.name, exchange=stock.exchange,
                               naver_symbol=stock.naver_symbol, **evidence))
+    publish_report(db, market, end, source.id, len(stocks), counts, picks)
+    return True
+
+
+def lock_weekly_reports(db, market):
+    if db.bind.dialect.name=='postgresql' and not db.execute(text('SELECT pg_try_advisory_xact_lock(:lock)'),
+            {'lock': 813452906 if market == 'US' else 813452913}).scalar():
+        raise SnapshotBusy('Weekly report generation is already running')
+
+
+def publish_report(db, market, end, source_id, target_count, counts, picks, **metadata):
     # Preserve the top-ten weekly ranking. Other signals are a separate, unranked history.
     picks.sort(key=lambda item: (not weekly_eligible(item), ranking_key(item)))
     eligible_count = sum(weekly_eligible(item) for item in picks)
@@ -235,12 +244,12 @@ def ensure_weekly_report(db, now=None, market='US'):
     old = {(r.stock_id,r.symbol) for r in db.query(Item).filter_by(market=market, week_end=previous_end)
            .filter(Item.rank <= previous.selected_count)} if previous else set()
     report = Report(market=market, week_end=end, week_start=end+timedelta(days=7-end.weekday()),
-        published_at=datetime.utcnow(), methodology=METHODOLOGY, source_run_id=source.id,
-        previous_week_end=previous_end if previous else None, target_count=len(stocks),
+        published_at=datetime.utcnow(), methodology=METHODOLOGY, source_run_id=source_id,
+        previous_week_end=previous_end if previous else None, target_count=target_count,
         evaluated_count=counts['no_breakout']+counts['matched']+counts['no_decline']+counts['already_above'],
-        near_count=eligible_count, breakout_count=len(candidates), invalid_count=counts['invalid'],
+        near_count=eligible_count, breakout_count=counts['breakout'], invalid_count=counts['invalid'],
         candidate_count=len(picks), selected_count=selected_count, unverified_count=counts['unverified'],
-        insufficient_count=counts['insufficient'], missing_count=counts['missing'], parameters_json=json.dumps(PARAMETERS))
+        insufficient_count=counts['insufficient'], missing_count=counts['missing'], parameters_json=json.dumps({**PARAMETERS, **metadata}))
     db.add(report)
     db.flush()
     for rank, item in enumerate(picks, 1):
@@ -250,4 +259,4 @@ def ensure_weekly_report(db, now=None, market='US'):
         db.add(Item(market=market, week_end=end, rank=rank, signals_json=json.dumps(signals, ensure_ascii=False),
                     pattern_json=json.dumps(pattern), weekly_status=weekly, **item))
     db.flush()
-    return True
+    return report

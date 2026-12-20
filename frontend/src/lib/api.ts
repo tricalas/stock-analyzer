@@ -144,6 +144,7 @@ export interface Ma90SnapshotResponse extends StockListResponse {
 }
 
 export interface WeeklyReport {
+  parameters?: { reconstructed?: boolean; universe?: 'archived' | 'current'; reconstruction_anchor?: string };
   week_end: string;
   week_start: string;
   published_at: string;
@@ -162,6 +163,7 @@ export interface WeeklyReport {
 }
 
 export interface WeeklyCandle {
+  ma200: number | null;
   date: string;
   open: number;
   high: number;
@@ -180,6 +182,12 @@ export interface WeeklyPerformance {
   through: string;
   max_drawdown: number | null;
   drawdown_status: 'pending' | 'tracking' | 'ready' | 'missing';
+}
+
+export interface WeeklyAverage {
+  week_end: string;
+  count: number;
+  returns: (WeeklyPerformance['returns'][number] & { count: number })[];
 }
 
 export interface WeeklyPick {
@@ -438,6 +446,8 @@ export const stockApi = {
   getMaSnapshot: async (period: 90 | 200, params: { session_date: string; mode: Ma90Mode; search: string; skip: number; limit: number }, market: Market = 'US') =>
     (await api.get<Ma90SnapshotResponse>(`${maPath(period, market)}/snapshots`, { params })).data,
 
+  getWeeklyAverages: async (market: Market, search: string) =>
+    (await api.get<{ market: Market; weeks: WeeklyAverage[] }>('/api/recommendations/performance', { params: { market, search } })).data,
   getRecommendationWeeks: async (market: string) => (await api.get<{ market: string; weeks: WeeklyReport[]; expected_week_end: string; history_preparation: { status: string; stage: string } | null }>('/api/recommendations/weeks', { params: { market } })).data,
   getRecommendations: async (params: { market: string; week_end?: string; search?: string; include_history?: boolean; include_insights?: boolean }) =>
     (await api.get<WeeklyRecommendationResponse>('/api/recommendations', { params })).data,

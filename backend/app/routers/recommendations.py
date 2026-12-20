@@ -10,7 +10,7 @@ from app.database import get_db
 from app.models import Stock, StockTag, StockTagAssignment, User, PipelineRun
 from app.models import WeeklyBreakoutReport as Report, WeeklyBreakoutItem as Item
 from app.weekly_recommendations import ensure_weekly_report, completed_week_session, history_key, schedule_pattern_history
-from app.recommendation_insights import attach_insights
+from app.recommendation_insights import attach_insights, weekly_averages
 from app.ma90_snapshots import SnapshotBusy
 
 router = APIRouter(prefix='/api/recommendations',dependencies=[Depends(get_current_user)])
@@ -30,6 +30,33 @@ def weeks(market:Literal['US','KR']='US',db:Session=Depends(get_db)):
             'history_preparation':{'status':run.status,'stage':run.stage} if run else None}
 
 
+def item_query(db, market, ends, user):
+    identity = and_(Stock.id==Item.stock_id,Stock.symbol==Item.symbol,Stock.market==Item.market)
+    excluded = db.query(StockTagAssignment.id).join(StockTag,StockTag.id==StockTagAssignment.tag_id).filter(
+        StockTagAssignment.stock_id==Stock.id,StockTagAssignment.user_token==user.user_token,
+        StockTag.name.in_(['dislike','error','delete'])).exists()
+    query = db.query(Item,Stock).outerjoin(Stock,identity).filter(Item.market==market, Item.week_end.in_(ends))
+    return query, excluded
+
+
+def apply_filters(query, excluded, search):
+    query = query.filter(or_(Stock.id==None,~excluded))
+    if search.strip():
+        term = search.strip().replace('\\','\\\\').replace('%','\\%').replace('_','\\_')
+        query = query.filter(or_(Item.symbol.ilike('%'+term+'%',escape='\\'),Item.name.ilike('%'+term+'%',escape='\\')))
+    return query
+
+
+@router.get('/performance')
+def performance_history(search:str=Query('',max_length=100), market:Literal['US','KR']='US',
+                        db:Session=Depends(get_db), user:User=Depends(get_current_user)):
+    reports = db.query(Report).filter_by(market=market).order_by(Report.week_end.desc()).offset(1).limit(12).all()
+    query, excluded = item_query(db, market, [r.week_end for r in reports], user)
+    query = query.join(Report, and_(Report.market==Item.market, Report.week_end==Item.week_end))
+    rows = apply_filters(query.filter(Item.rank<=Report.selected_count), excluded, search).all()
+    return {'market': market, 'weeks': weekly_averages(db, market, reports, rows)}
+
+
 @router.get('')
 def recommendations(week_end:date|None=None,search:str=Query('',max_length=100),
                     include_history:bool=False, include_insights:bool=False,
@@ -38,18 +65,11 @@ def recommendations(week_end:date|None=None,search:str=Query('',max_length=100),
     if report is None:
         if week_end:raise HTTPException(404,'선택한 주의 추천 기록이 없습니다.')
         return {'market':market,'report':None,'items':[],'hidden_count':0,'total':0}
-    identity = and_(Stock.id==Item.stock_id,Stock.symbol==Item.symbol,Stock.market==Item.market)
-    excluded = db.query(StockTagAssignment.id).join(StockTag,StockTag.id==StockTagAssignment.tag_id).filter(
-        StockTagAssignment.stock_id==Stock.id,StockTagAssignment.user_token==user.user_token,
-        StockTag.name.in_(['dislike','error','delete'])).exists()
-    query = db.query(Item,Stock).outerjoin(Stock,identity).filter(Item.market==market, Item.week_end==report.week_end)
+    query, excluded = item_query(db, market, [report.week_end], user)
     if not include_history:
         query = query.filter(Item.rank <= report.selected_count)
     hidden = query.filter(Stock.id!=None,excluded).count()
-    query = query.filter(or_(Stock.id==None,~excluded))
-    if search.strip():
-        term = search.strip().replace('\\','\\\\').replace('%','\\%').replace('_','\\_')
-        query = query.filter(or_(Item.symbol.ilike('%'+term+'%',escape='\\'),Item.name.ilike('%'+term+'%',escape='\\')))
+    query = apply_filters(query, excluded, search)
     items = []
     stock_ids = []
     for row,stock in query.order_by(Item.rank).all():
