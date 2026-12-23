@@ -24,7 +24,7 @@ class PaperTrading(unittest.TestCase):
             ('app.trading.market_trends', {'NASDAQ': {'blocked': False}}),
             ('app.trading.screen', {'missing': 0, 'picks': [
                 dict(id=self.stock.id, symbol=self.stock.symbol, name=self.stock.name, market='US',
-                     exchange='NASDAQ', naver_symbol='TEST.O', breakout=str(self.friday), close_price=100)]}),
+                     exchange='NASDAQ', naver_symbol='TEST.O', breakout=str(self.friday), close_price=100, ma90_distance=1.0, pattern=dict(sessions_since_breakout=0))]}),
         ]:
             mock = patch(key, return_value=value)
             mock.start()
@@ -132,3 +132,20 @@ class PaperTrading(unittest.TestCase):
             self.tick(self.after)
         self.assertIsNone(self.db.query(PaperPosition).first())
         self.assertTrue(self.db.query(PaperSession).one().outcome['skipped'])
+
+    def test_legacy_pending_buy_rechecked_once_without_changing_filled_orders(self):
+        self.tick(self.before)
+        row = self.db.query(PaperSession).one()
+        original = row.plan
+        row.plan = dict(original, entry_rule='old', buy=dict(original['buy'], symbol='OLD'))
+        self.db.commit()
+        self.tick(self.before)
+        self.assertEqual(row.plan['buy']['symbol'], 'TEST')
+        self.bar(self.monday, 99, 102)
+        self.tick(self.after)
+        self.assertIn('재돌파', row.outcome['fills'][0]['reason'])
+        row.plan = dict(row.plan, entry_rule='old')
+        self.db.commit()
+        self.tick(self.after)
+        self.assertEqual(row.plan['entry_rule'], 'old')
+        self.assertEqual(self.db.query(PaperPosition).count(), 1)

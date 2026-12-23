@@ -71,7 +71,8 @@ def recent_setup(prices, days, market):
     return 'breakout', (distance, means[-1], crosses)
 
 
-def candidate_evidence(prices, day, market='US'):
+def breakout_inputs(prices, day, market='US', *, full_history=False):
+    """Validated price history and cross candidates for a single as-of session."""
     days = screening_sessions(day, market)
     status, setup = recent_setup(prices, days, market)
     if not setup:
@@ -79,6 +80,8 @@ def candidate_evidence(prices, day, market='US'):
     distance, current_ma, crosses = setup
     # Only the leading history may be short. Never bridge a gap inside the available series.
     first = min(prices)
+    if full_history and first < days[0]:
+        days = tuple(d.date() for d in calendar(market).sessions_in_range(str(first), str(day)))
     available = [d for d in days if d >= first]
     if any(not confirmed(prices.get(d), d, market) for d in available):
         return 'missing', None
@@ -91,6 +94,14 @@ def candidate_evidence(prices, day, market='US'):
     except (ValueError, TypeError, OverflowError):
         return 'invalid', None
 
+    return 'breakout', (bars, distance, current_ma, crosses)
+
+
+def candidate_evidence(prices, day, market='US'):
+    status, inputs = breakout_inputs(prices, day, market)
+    if not inputs:
+        return status, None
+    bars, distance, current_ma, crosses = inputs
     # Check newer lows first, but never replace the first cross from the same low
     # with a retest. A later close cannot affect an earlier breakout's peak or low.
     closes = [bar['close_price'] for bar in bars]

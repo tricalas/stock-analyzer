@@ -11,7 +11,7 @@ import NaverChartBadge from '@/components/NaverChartBadge';
 import { Button } from '@/components/ui/button';
 import api from '@/lib/api';
 import { marketMoney, marketName, type Market } from '@/lib/market';
-import type { Account, Action, Holding, Instrument, PaperStats, PaperFill } from '@/lib/trading';
+import type { Account, Action, Holding, Instrument, Reclaim, PaperStats, PaperFill } from '@/lib/trading';
 import FillDialog from './FillDialog';
 
 const pct = (v: number) => (v > 0 ? '+' : '') + v.toFixed(2) + '%';
@@ -56,6 +56,37 @@ function StockHeading({ item }: { item: Instrument }) {
   </div>;
 }
 
+function ReclaimChart({ item, preview }: { item: Reclaim; preview?: Preview }) {
+  const { pattern: p, market } = item;
+  return <>
+    <StockHeading item={item} />
+    <div className="rounded-lg bg-muted/60 px-3 py-2 text-sm space-y-1.5">
+      <div className="flex flex-wrap gap-x-3 justify-between font-semibold">
+        <span>{item.breakout} 재돌파</span>
+        <span>돌파 시 이격 {pct(p.breakout_distance ?? item.ma90_distance)}</span>
+      </div>
+      <p className="text-xs">첫 돌파 {p.first_breakout_date} → 이탈 {p.lost_date}</p>
+      <p className="text-xs">전저점 {p.low_date} · {marketMoney(p.low_price, market)}</p>
+      <p className="text-xs">이탈 후 최저 종가 {p.base_low_date} · {marketMoney(p.base_low, market)}</p>
+      <p className="text-xs text-muted-foreground">이탈 후 {p.base_sessions}거래일 · 고점 대비 저점 {pct(p.decline_percent)} · 90일선 {marketMoney(p.ma90, market)}</p>
+    </div>
+    <CandleChart item={item} {...(preview ?? { bars: [] })} marker={{ date: item.breakout, label: '재돌파' }} />
+  </>;
+}
+
+function WatchList({ items, day }: { items: Reclaim[]; day: string }) {
+  const previews = useChartPreviews(items, day);
+  return <div className="grid gap-4 @3xl:grid-cols-2 @5xl:grid-cols-3 @7xl:grid-cols-4">
+    {items.map(item => <article key={item.id} className="space-panel @container/pick min-w-0 space-y-3 p-4">
+      <ReclaimChart item={item} preview={previews.get(item.id)} />
+      <div className="flex flex-wrap justify-between gap-2 text-xs">
+        <span>종가 {marketMoney(item.close_price, item.market)}</span>
+        <span className="text-muted-foreground">{item.pattern.breakout_distance > 5 + 1e-9 ? '이격 5% 초과' : item.pattern.sessions_since_breakout ? '지난 신호' : '관찰 중'}</span>
+      </div>
+    </article>)}
+  </div>;
+}
+
 function Position({ row, preview, onSell, wait, automatic }: {
   row: Holding; automatic: boolean; preview?: Preview; onSell: () => void; wait: boolean;
 }) {
@@ -84,7 +115,8 @@ function Position({ row, preview, onSell, wait, automatic }: {
 }
 
 function Board({ account: a, act }: { account: Account; act: (action: Action) => void }) {
-  const { market, buy, holdings, paper } = a;
+  const { market, buy, holdings, paper, watch = [] } = a;
+  const [showWatch, setShowWatch] = useState(false);
   const filled = paper?.outcome?.fills ?? [];
   const bought = filled.find(f => f.side === '매수');
   const sold = filled.filter(f => f.side === '매도');
@@ -123,12 +155,7 @@ function Board({ account: a, act }: { account: Account; act: (action: Action) =>
       <section className="space-panel min-w-0 p-4 @container/pick space-y-4">
         <h2 className="flex items-center gap-2 text-lg font-semibold"><ArrowUpRight className="text-rose-500" />오늘 매수 <span className="text-rose-500">{buy || bought ? 1 : 0}</span></h2>
         {bought ? <FillSummary fill={bought} market={market} /> : buy ? <>
-          <StockHeading item={buy} />
-          <div className="rounded-lg bg-rose-500/10 px-3 py-2 text-sm">
-            <b>{buy.breakout} 첫 돌파 · 90일선 {pct(buy.ma90_distance)}</b>
-            <p className="text-xs mt-1">고점 대비 저점 {pct(buy.pattern.decline_percent)} · 90일선 {marketMoney(buy.pattern.ma90, market)}</p>
-          </div>
-          <CandleChart item={buy} {...(previews.get(buy.id) ?? { bars: [] })} marker={{ date: buy.breakout, label: '첫 돌파' }} />
+          <ReclaimChart item={buy} preview={previews.get(buy.id)} />
           <div className="flex flex-wrap justify-between gap-2 text-sm"><span>종가 {marketMoney(buy.close_price, market)}</span><b>종가 기준 최대 {buy.quantity}주</b></div>
           {paper ? <p className="text-center text-sm font-medium">{beforeOpen ? '다음 개장 시 자동 모의매수 예정' : '시가 확인 중'}</p> :
           <Button className="w-full" disabled={beforeOpen || holdings.length >= 3} onClick={() => act({ type: 'buy', item: buy })}>
@@ -165,10 +192,16 @@ function Board({ account: a, act }: { account: Account; act: (action: Action) =>
         </div> : <Button variant="outline" size="sm" onClick={() => act({ type: 'undo', item: row })}>최근 기록 취소</Button>}
       </div>)}
     </details>
+    {!!watch.length && <details className="space-panel p-4 text-sm" onToggle={e => setShowWatch(e.currentTarget.open)}>
+      <summary className="cursor-pointer font-semibold">재돌파 관찰 · {watch.length}종목</summary>
+      <p className="my-3 text-muted-foreground">최근 5거래일 안에 재돌파한 종목 중 오늘 매수에 선정되지 않은 종목입니다. 이격 5% 초과 종목과 매수 한도·지수 조건으로 보류된 종목도 포함합니다.</p>
+      {showWatch && <WatchList items={watch} day={paper?.signal_day ?? a.day} />}
+    </details>}
     <details className="space-panel p-4 text-sm">
       <summary className="cursor-pointer font-semibold">A안 매매 기준</summary>
       <div className="mt-3 space-y-2 leading-relaxed text-muted-foreground">
-        <p>최대 252거래일 고점에서 30% 이상 하락한 뒤 최근 5거래일 안에 90일선을 처음 상향 돌파하고, 종가가 90일선 위 3% 이내인 종목을 찾습니다. 최근 돌파순, 20일 평균 거래대금순으로 선정합니다.</p>
+        <p>최대 252거래일 고점에서 30% 이상 하락한 뒤 90일선을 처음 상향 돌파하고, 다시 이탈한 뒤 첫 돌파 전 저점보다 높은 저점을 만들고 재돌파한 종목을 찾습니다. 저점은 종가 기준이며 횡보 기간, 변동 폭, 파동 수에는 제한이 없습니다.</p>
+        <p>재돌파 당일 종가가 90일선 위 5% 이내인 종목 중 20일 평균 거래대금이 가장 큰 종목을 다음 거래일 시가에 모의매수합니다. 지난 신호는 5거래일 동안 관찰만 합니다.</p>
         <p>지수가 20일선 아래이고 20일선이 5거래일 전보다 낮으면 신규 매수를 중단합니다. 다음 시가에서 90일선을 다시 확인하지 않습니다.</p>
         <p>시장별 1억 원으로 시작합니다. 하루 1종목, 월 2회, 매수 간격 10거래일, 최대 3종목, 종목당 3천만 원 한도입니다.</p>
         <p>종가가 매수가 대비 −5% 이하면 전량 매도합니다. 매수일 포함 20거래일째 +20% 미만이면 전량, +20% 이상이면 절반을 매도합니다. 홀수 수량은 내림하고 남은 주식은 최대 60거래일까지 보유합니다.</p>
@@ -192,7 +225,7 @@ export default function TradingPage() {
     <div className="@container space-y-5 tabular-nums">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div><h1 className="space-page-title flex items-center gap-2"><Bot />자동매매 <span className="rounded-md bg-muted px-2 py-1 text-sm">A안</span></h1>
-          <p className="mt-2 text-sm text-muted-foreground">{automatic ? '장 마감 후 A안 신호를 확인하고 다음 거래일 시가에 자동으로 모의체결합니다.' : '직접 입력한 내역입니다. 자동 모의계좌와 별도로 관리됩니다.'} 실제 주문은 전송하지 않습니다.</p></div>
+          <p className="mt-2 text-sm text-muted-foreground">{automatic ? '이전 저점보다 높은 저점을 만든 뒤 90일선을 재돌파한 종목을 장 마감 후 확인하고 다음 거래일 시가에 모의체결합니다.' : '직접 입력한 내역입니다. 자동 모의계좌와 별도로 관리됩니다.'} 실제 주문은 전송하지 않습니다.</p></div>
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex gap-1 bg-muted rounded-lg p-1">{[true, false].map(mode =>
             <Button key={String(mode)} variant={mode === automatic ? 'outline' : 'ghost'} size="sm" aria-pressed={mode === automatic} onClick={() => setAutomatic(mode)}>{mode ? '자동 모의매매' : '수동 기록'}</Button>)}</div>

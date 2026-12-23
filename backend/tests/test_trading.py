@@ -4,7 +4,7 @@ import unittest
 
 import test_regressions as fixtures
 from app.models import TradePosition, StockPriceHistory, PipelineRun
-from app.trading import buy_limit, exit_signal, sessions, choose, cash_balance
+from app.trading import buy_limit, exit_signal, sessions, choose, visible_reclaims, cash_balance
 from app.trade_indices import trend
 from app.weekly_recommendations import screening_sessions
 from app.freshness import session_close
@@ -94,7 +94,7 @@ class TradingAPI(unittest.TestCase):
         days = screening_sessions(self.day)
         prices = [100.] * len(days)
         prices[-162:-157] = [120, 140, 150, 130, 110]
-        prices[-2:] = [99, 101]
+        prices[-6:] = [92, 102, 97, 98, 99, 101]
         self.db.add_all(StockPriceHistory(stock_id=self.stock.id, date=d, close_price=p, open_price=p,
                         high_price=p+1, low_price=p-1, volume=1000, updated_at=session_close(d, 'US'))
                         for d, p in zip(days, prices))
@@ -103,6 +103,8 @@ class TradingAPI(unittest.TestCase):
         self.db.commit()
         pick = self.get()['buy']
         self.assertEqual(pick['symbol'], 'TEST')
+        self.assertEqual(pick['pattern']['first_breakout_date'], str(days[-5]))
+        self.assertEqual(pick['breakout'], str(self.day))
         self.assertEqual(self.buy(breakout='2026-12-10').status_code, 409)
         self.assertEqual(self.buy(breakout=pick['breakout'], price=97).status_code, 200)
         self.assertEqual(self.buy().status_code, 409)
@@ -139,9 +141,10 @@ class TradingAPI(unittest.TestCase):
         self.assertEqual(self.get()['holdings'], [])
 
     def test_korean_board_and_repeated_breakout(self):
-        items = [dict(id=i, breakout='2026-12-10', exchange=board, close_price=10_000)
+        items = [dict(id=i, breakout='2026-12-10', exchange=board, close_price=10_000, ma90_distance=1.5, pattern=dict(sessions_since_breakout=0))
                  for i, board in enumerate(['KOSPI', 'KOSDAQ', 'KOSDAQ'], 1)]
         trades = [TradePosition(stock_id=2, breakout=date(2026, 12, 10), closed=self.day)]
         trends = {'KOSPI': None, 'KOSDAQ': {'blocked': False}}
-        pick, _ = choose(self.db, self.admin, {'picks': items}, trades, trends, 'KR', 30_000_000)
+        visible = visible_reclaims(self.db, self.admin, {'picks': items}, trades)
+        pick, _ = choose(visible, trends, 'KR', 30_000_000)
         self.assertEqual(pick['id'], 3)

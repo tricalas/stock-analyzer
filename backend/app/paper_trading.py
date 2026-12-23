@@ -9,6 +9,7 @@ import requests
 
 from app.cache import get_cache, set_cache
 from app.market_clock import calendar, latest_session
+from app.ma90_reclaim import ENTRY_RULE
 from app.models import PaperPosition, PaperSession, StockPriceHistory, User
 from app.trading import (CAPITAL, FX, FEE, LIMIT, buy_limit, cash_balance, dashboard, holding,
                          trade_cash)
@@ -65,7 +66,7 @@ def latest_plan(db, user_id, market):
     return db.query(PaperSession).filter_by(user_id=user_id, market=market).order_by(PaperSession.day.desc()).first()
 
 
-def freeze(db, user, market, day, now):
+def freeze(db, user, market, day, now, *, pending=None):
     # A scheduler outage can leave a hole in daily collection. Wait for the current
     # batch, but never strand a portfolio behind a skipped batch on a previous day.
     source = completed_source(db, market, day)
@@ -76,13 +77,20 @@ def freeze(db, user, market, day, now):
     if view['last_open'] != view['target'] and (None in view['trends'].values()
             or any(h['close'] is None for h in view['holdings'])):
         return None
-    plan = {key: view[key] for key in ('buy', 'reason', 'trends', 'missing')}
+    plan = {key: view[key] for key in ('buy', 'watch', 'reason', 'trends', 'missing')}
+    plan['entry_rule'] = ENTRY_RULE
     if not source:
         plan.update(buy=None, reason='해당 거래일의 수집 기록이 없어 신규 매수를 건너뛰었습니다.')
     plan['sells'] = [h for h in view['holdings'] if h['sell']]
-    row = PaperSession(user_id=user.id, market=market, day=day, target=view['target'],
-                       plan=jsonable_encoder(plan))
-    db.add(row)
+    if pending is None:
+        row = PaperSession(user_id=user.id, market=market, day=day, target=view['target'],
+                           plan=jsonable_encoder(plan))
+        db.add(row)
+    else:
+        # Upgrade only unexecuted entry plans. Keep all scheduled sales intact.
+        row = pending
+        plan['sells'] = row.plan['sells']
+        row.plan = jsonable_encoder(plan)
     db.flush()
     return row
 
@@ -128,7 +136,7 @@ def execute(db, row, now):
             db.add(PaperPosition(user_id=row.user_id, market=market, stock_id=buy['id'],
                                  breakout=date.fromisoformat(buy['breakout']), bought=target,
                                  price=price, quantity=qty))
-            fills.append(dict(symbol=buy['symbol'], side='매수', price=price, quantity=qty, reason='첫 90일선 돌파'))
+            fills.append(dict(symbol=buy['symbol'], side='매수', price=price, quantity=qty, reason='이전 저점 유지 후 90일선 재돌파'))
     row.outcome = dict(fills=fills, skipped=skipped)
     db.flush()
 
@@ -143,6 +151,9 @@ def advance(db, user, market, now):
                 break
             row = freeze(db, user, market, row.target if row else end, now)
             if not row:
+                break
+        elif row.plan.get('entry_rule') != ENTRY_RULE:
+            if not freeze(db, user, market, row.day, now, pending=row):
                 break
         execute(db, row, now)
         if row.outcome is None:
@@ -212,7 +223,7 @@ def paper_dashboard(db, user, market, day, now):
                 holdings=holdings, history=history, month_count=sum(t.bought.replace(day=1) == target.replace(day=1)
                                                                   for t in trades),
                 trends=plan.get('trends', {}), missing=plan.get('missing', 0),
-                buy=plan.get('buy') if outstanding else None,
+                buy=plan.get('buy') if outstanding else None, watch=plan.get('watch', []),
                 reason=plan.get('reason') if current else '확정 일봉과 자동 분석을 기다리고 있습니다.',
                 paper=dict(**performance(trades, market, holdings), start=first[0] if first else None,
                            signal_day=row.day if current else None,

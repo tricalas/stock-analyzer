@@ -6,9 +6,10 @@ from app.cache import get_cache, set_cache
 from app.market_clock import calendar
 from app.models import StockPriceHistory as Bar, StockTag, StockTagAssignment, TradePosition
 from app.trade_indices import market_trends
+from app.ma90_reclaim import ENTRY_RULE, MAX_ENTRY_DISTANCE, reclaim_evidence
 from app.weekly_recommendations import (
-    candidate_evidence, completed_source, confirmed, eligible_stocks, ranking_key,
-    recent_candidates, screening_sessions, weekly_eligible,
+    completed_source, confirmed, eligible_stocks, ranking_key,
+    recent_candidates,
 )
 
 CAPITAL = 100_000_000
@@ -27,7 +28,7 @@ def screen(db, market, day):
     source = completed_source(db, market, day)
     if not source:
         return None
-    key = f'trade-a:1:{market}:{day}:{source.id}'
+    key = f'trade-a:{ENTRY_RULE}:{market}:{day}:{source.id}'
     cached = get_cache(key)
     if cached is not None:
         return cached
@@ -35,15 +36,15 @@ def screen(db, market, day):
     prices = defaultdict(dict)
     if stocks:
         for row in db.query(Bar).filter(Bar.stock_id.in_([s.id for s in stocks]),
-                Bar.date.between(screening_sessions(day, market)[0], day)):
+                Bar.date <= day):
             prices[row.stock_id][row.date] = row
     items = []
     for stock in stocks:
-        _, item = candidate_evidence(prices[stock.id], day, market)
-        if item and weekly_eligible(item) and item['ma90_distance'] > 0:
+        _, item = reclaim_evidence(prices[stock.id], day, market)
+        if item:
             items.append({**instrument(stock), **item})
     items.sort(key=ranking_key)
-    picks = [dict(**{k: v for k, v in item.items() if k not in ('latest_signal_date', 'signals')},
+    picks = [dict(**{k: v for k, v in item.items() if k != 'latest_signal_date'},
                   breakout=item['pattern']['breakout_date']) for item in items]
     result = dict(picks=picks, missing=counts['missing'] + counts['unverified'] + counts['invalid'])
     set_cache(key, result, ttl=300)
@@ -108,26 +109,34 @@ def holding(db, trade, day):
                 missing=sum(d not in closes for d in days), sell=exit_signal(trade, days, closes))
 
 
-def choose(db, user, scan, trades, trends, market, budget):
-    if scan is None:
-        return None, '장 마감 시세 수집을 기다리고 있습니다.'
-    allowed = {code for code, trend in trends.items() if trend and not trend['blocked']}
-    if not allowed:
-        return None, ('지수 종가를 확인하지 못해 매수를 보류합니다.' if None in trends.values()
-                      else '지수 하락 추세로 신규 매수를 쉽니다.')
+def visible_reclaims(db, user, scan, trades):
+    if not scan:
+        return []
     excluded = {sid for sid, in db.query(StockTagAssignment.stock_id).join(StockTag, StockTag.id == StockTagAssignment.tag_id)
                 .filter(StockTagAssignment.user_token == user.user_token, StockTag.name.in_(['dislike', 'error', 'delete']))}
     held = {t.stock_id for t in trades if not t.closed}
     seen = {(t.stock_id, str(t.breakout)) for t in trades}
-    for item in scan['picks']:
-        if item['id'] in excluded or item['id'] in held or (item['id'], item['breakout']) in seen:
+    excluded.update(held)
+    return [item for item in scan['picks'] if item['id'] not in excluded
+            and (item['id'], item['breakout']) not in seen]
+
+
+def choose(items, trends, market, budget):
+    allowed = {code for code, trend in trends.items() if trend and not trend['blocked']}
+    if not allowed:
+        return None, ('지수 종가를 확인하지 못해 매수를 보류합니다.' if None in trends.values()
+                      else '지수 하락 추세로 신규 매수를 쉽니다.')
+    for item in items:
+        if item['pattern']['sessions_since_breakout'] != 0:
+            continue
+        if not 0 < item['ma90_distance'] <= MAX_ENTRY_DISTANCE + 1e-9:
             continue
         if market == 'KR' and item['exchange'] not in allowed:
             continue
         quantity = int(budget / (item['close_price'] * FX[market] * (1 + FEE)))
         if quantity > 0:
             return dict(**item, quantity=quantity), None
-    return None, '매수 가능한 종목 중 A안에 맞는 종목이 없습니다.'
+    return None, '오늘 90일선을 재돌파한 종목 중 매수 조건에 맞는 종목이 없습니다.'
 
 
 def dashboard(db, user, market, day, now, *, trades=None):
@@ -144,13 +153,17 @@ def dashboard(db, user, market, day, now, *, trades=None):
     # be recorded after the sale frees the slot and actual proceeds are known.
     full_exits = sum(1 for h in holdings if h['sell'] and h['sell']['quantity'] == h['quantity'])
     reason = buy_limit(trades, target, market, full_exits)
-    scan = None if reason else screen(db, market, day)
+    scan = screen(db, market, day)
+    items = visible_reclaims(db, user, scan, trades)
     buy = None
+    if not reason and scan is None:
+        reason = '장 마감 시세 수집을 기다리고 있습니다.'
     if not reason:
-        buy, reason = choose(db, user, scan, trades, trends, market, budget)
+        buy, reason = choose(items, trends, market, budget)
+    watch = [item for item in items if not buy or item['id'] != buy['id']]
     return dict(market=market, day=day, target=target, last_open=target if opened else day,
                 cash=round(cash), budget=budget, fx=FX[market], fee=FEE, trends=trends,
-                buy=buy, reason=reason, missing=scan['missing'] if scan else 0, holdings=holdings,
+                buy=buy, watch=watch, reason=reason, missing=scan['missing'] if scan else 0, holdings=holdings,
                 month_count=sum(t.bought.replace(day=1) == target.replace(day=1) for t in trades),
                 history=[dict(position_id=t.id, symbol=t.stock.symbol, bought=t.bought, quantity=t.quantity,
                               price=t.price, partial=t.partial, partial_price=t.partial_price, closed=t.closed,
