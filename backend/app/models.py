@@ -1,5 +1,5 @@
-from sqlalchemy import Column, Integer, String, Float, DateTime, Boolean, Text, ForeignKey, Date, BigInteger, UniqueConstraint, Index, ForeignKeyConstraint
-from sqlalchemy.orm import relationship
+from sqlalchemy import JSON, Column, Integer, String, Float, DateTime, Boolean, Text, ForeignKey, Date, BigInteger, UniqueConstraint, Index, ForeignKeyConstraint
+from sqlalchemy.orm import relationship, declared_attr
 from datetime import datetime
 from app.database import Base
 import uuid
@@ -779,14 +779,12 @@ class ServiceCheck(Base):
     last_success_at = Column(DateTime)
 
 
-class TradePosition(Base):
+class PositionFields:
     """One confirmed entry, at most one partial exit, then a final exit."""
-    __tablename__ = 'trade_positions'
     id = Column(Integer, primary_key=True)
     user_id = Column(Integer, ForeignKey('users.id', ondelete='CASCADE'), nullable=False)
     market = Column(String(10), nullable=False)
     stock_id = Column(Integer, ForeignKey('stocks.id'), nullable=False)
-    stock = relationship('Stock')
     breakout = Column(Date)
     bought = Column(Date, nullable=False)
     price = Column(Float, nullable=False)
@@ -795,11 +793,39 @@ class TradePosition(Base):
     partial_price = Column(Float)
     closed = Column(Date)
     close_price = Column(Float)
+
+    @declared_attr
+    def stock(cls):
+        return relationship('Stock')
+
+    @property
+    def remaining(self):
+        return 0 if self.closed else self.quantity - (self.quantity // 2 if self.partial else 0)
+
+
+class TradePosition(PositionFields, Base):
+    __tablename__ = 'trade_positions'
     __table_args__ = (
         UniqueConstraint('user_id', 'market', 'bought', name='uq_trade_day'),
         UniqueConstraint('user_id', 'stock_id', 'breakout', name='uq_trade_breakout'),
     )
 
-    @property
-    def remaining(self):
-        return 0 if self.closed else self.quantity - (self.quantity // 2 if self.partial else 0)
+
+class PaperPosition(PositionFields, Base):
+    __tablename__ = 'paper_positions'
+    close_reason = Column(String(100))
+    __table_args__ = (
+        UniqueConstraint('user_id', 'market', 'bought', name='uq_paper_day'),
+        UniqueConstraint('user_id', 'stock_id', 'breakout', name='uq_paper_breakout'),
+    )
+
+
+class PaperSession(Base):
+    """A frozen decision and its next-open outcome. NULL outcome means outstanding."""
+    __tablename__ = 'paper_sessions'
+    user_id = Column(Integer, ForeignKey('users.id', ondelete='CASCADE'), primary_key=True)
+    market = Column(String(10), primary_key=True)
+    day = Column(Date, primary_key=True)
+    target = Column(Date, nullable=False)
+    plan = Column(JSON, nullable=False)
+    outcome = Column(JSON(none_as_null=True))

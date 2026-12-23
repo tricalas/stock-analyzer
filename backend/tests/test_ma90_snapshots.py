@@ -222,7 +222,7 @@ class DatedMa90(fixtures.Regressions):
             for table in ('ma90_snapshot_items', 'kr_ma90_snapshots', 'kr_ma90_snapshot_items'):
                 self.assertIn(table, inspect(target).get_table_names())
             with target.connect() as connection:
-                self.assertEqual(connection.execute(text('select version_num from alembic_version')).scalar(),'0015_trade_positions')
+                self.assertEqual(connection.execute(text('select version_num from alembic_version')).scalar(),'0016_paper_trading')
             target.dispose()
 
 # Reuse the isolated database fixture, without rediscovering its original tests.

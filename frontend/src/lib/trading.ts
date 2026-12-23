@@ -14,10 +14,20 @@ export type Holding = Instrument & {
   sell: { reason: string; date: string; quantity: number } | null;
 };
 export type RecordRow = {
+  reason?: string | null; profit?: number | null; return_pct?: number | null;
   position_id: number; symbol: string; bought: string; price: number; quantity: number;
   partial: string | null; partial_price: number | null; closed: string | null; close_price: number | null;
 };
+export type PaperFill = {
+  symbol: string; side: '매수' | '매도'; price: number; quantity: number; reason: string;
+};
+export type PaperStats = {
+  start: string | null; signal_day: string | null; capital: number; equity: number | null;
+  profit: number | null; return_pct: number | null; wins: number; closed: number;
+  win_pct: number | null; outcome: { fills: PaperFill[]; skipped: string[] } | null;
+};
 export type Account = {
+  paper?: PaperStats;
   market: Market; day: string; target: string; last_open: string; cash: number; month_count: number;
   budget: number; fx: number; fee: number; buy: Pick | null; reason: string | null; missing: number;
   trends: Record<string, { close: number; ma20: number; prior_ma20: number; blocked: boolean } | null>;

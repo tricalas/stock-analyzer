@@ -54,14 +54,15 @@ def ledger(db, user, market):
     return db.query(TradePosition).filter_by(user_id=user.id, market=market).order_by(TradePosition.bought).all()
 
 
-def cash_balance(trades, market):
+def trade_cash(t, market):
     net = 1 - FEE - (.002 if market == 'KR' else 0)
-    cash = CAPITAL
-    for t in trades:
-        partial = t.quantity // 2 if t.partial else 0
-        proceeds = partial * (t.partial_price or 0) + (t.quantity-partial) * (t.close_price or 0)
-        cash += (proceeds * net - t.price * t.quantity * (1 + FEE)) * FX[market]
-    return cash
+    partial = t.quantity // 2 if t.partial else 0
+    proceeds = partial * (t.partial_price or 0) + (t.quantity-partial) * (t.close_price or 0)
+    return (proceeds * net - t.price * t.quantity * (1 + FEE)) * FX[market]
+
+
+def cash_balance(trades, market):
+    return CAPITAL + math.fsum(trade_cash(t, market) for t in trades)
 
 
 def sessions(first, last, market):
@@ -129,11 +130,12 @@ def choose(db, user, scan, trades, trends, market, budget):
     return None, '매수 가능한 종목 중 A안에 맞는 종목이 없습니다.'
 
 
-def dashboard(db, user, market, day, now):
+def dashboard(db, user, market, day, now, *, trades=None):
     cal = calendar(market)
     target = cal.next_session(str(day)).date()
     opened = now >= cal.session_open(str(target)).to_pydatetime()
-    trades = ledger(db, user, market)
+    if trades is None:
+        trades = ledger(db, user, market)
     holdings = [holding(db, t, day) for t in trades if not t.closed]
     cash = cash_balance(trades, market)
     budget = max(0, min(LIMIT, cash))

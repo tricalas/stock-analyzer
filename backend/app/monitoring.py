@@ -190,6 +190,13 @@ def operational_tick():
                     alert(db, alert_key, f'{market} 주간 추천 생성 지연',
                           '주간 목록을 저장하지 못했습니다. 다음 상태 점검에서 다시 시도합니다.', True)
                     db.commit()
+            if settings.ENABLE_AUTO_HISTORY_COLLECTION:
+                from app.paper_trading import paper_tick
+                for market in ('US', 'KR'):
+                    healthy = paper_tick(db, market)
+                    alert(db, f'paper:{market}', f'{market} 모의매매 처리 지연',
+                          '다음 점검에서 미처리된 모의매매를 재시도합니다.', not healthy)
+                    db.commit()
         finally:
             if lock_connection is not None:
                 if locked:

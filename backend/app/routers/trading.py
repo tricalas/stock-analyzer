@@ -131,3 +131,11 @@ def undo(position_id: int, step: Literal['buy', 'partial', 'close'], db: Session
         db.delete(trade)
     db.commit()
     return {'saved': True}
+
+
+@router.get('/paper')
+def paper(response: Response, market: Market = 'US', db: Session = Depends(get_db),
+          user: User = Depends(get_current_user)):
+    from app.paper_trading import paper_dashboard
+    response.headers['Cache-Control'] = 'private, no-store'
+    return paper_dashboard(db, user, market, *clock(market))
