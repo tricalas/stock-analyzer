@@ -48,19 +48,20 @@ test('the retired dashboard leads to the stock list after sign-in', async () => 
   assert.equal(loginDestination('stock-dashboard'), '/stocks');
 });
 
-test('investment menu has matching US and Korean stock, weekly and MA90 links', async () => {
+test('investment menu has shared trading and matching US and Korean stock, weekly and MA90 links', async () => {
   const { interests } = await import(moduleUrl('../src/components/space-dashboard/interests.ts', {
     '"lucide-react"': JSON.stringify(import.meta.resolve('lucide-react')),
   }));
   const investment = interests.find(item => item.href === '/stocks');
   assert.deepEqual(investment.groups.map(group => group.links.map(link => link.href)), [
+    ['/auto-trading'],
     ['/stocks', '/recommendations', '/ma90'],
     ['/stocks/kr', '/recommendations/kr', '/ma90/kr'],
   ]);
 });
 
 test('menu and detail destinations survive Google sign-in', () => {
-  for (const path of ['/stocks/kr', '/recommendations/kr', '/signals/kr', '/signals/kr/42', '/stocks', '/recommendations', '/signals', '/backtest', '/ma90', '/ma90/kr', '/ma200']) {
+  for (const path of ['/auto-trading', '/stocks/kr', '/recommendations/kr', '/signals/kr', '/signals/kr/42', '/stocks', '/recommendations', '/signals', '/backtest', '/ma90', '/ma90/kr', '/ma200']) {
     const next = new URL(loginPath(path), 'https://example.test').searchParams.get('next');
     assert.equal(loginDestination(next), path);
   }

@@ -16,7 +16,9 @@ def _delete(db, stocks):
     if not ids:
         return {"deleted_count":0, "deleted_history_count":0, "deleted_signal_count":0, "deleted_tag_count":0}
     result = {"deleted_count":len(ids)}
-    from app.models import PipelineRun, PipelineItem, RecoveryIssue
+    from app.models import PipelineRun, PipelineItem, RecoveryIssue, TradePosition
+    if db.query(TradePosition.id).filter(TradePosition.stock_id.in_(ids)).first():
+        raise HTTPException(409, "자동매매 체결 내역에 사용 중인 종목은 삭제할 수 없습니다.")
     if db.query(PipelineItem).join(PipelineRun, PipelineRun.id == PipelineItem.run_id).filter(
             PipelineItem.stock_id.in_(ids), PipelineRun.active_key != None).first():
         raise HTTPException(409, '수집·분석 중인 종목입니다. 작업 종료 후 삭제해주세요.')

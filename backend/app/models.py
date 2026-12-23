@@ -777,3 +777,29 @@ class ServiceCheck(Base):
     detail = Column(String(255))
     checked_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     last_success_at = Column(DateTime)
+
+
+class TradePosition(Base):
+    """One confirmed entry, at most one partial exit, then a final exit."""
+    __tablename__ = 'trade_positions'
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey('users.id', ondelete='CASCADE'), nullable=False)
+    market = Column(String(10), nullable=False)
+    stock_id = Column(Integer, ForeignKey('stocks.id'), nullable=False)
+    stock = relationship('Stock')
+    breakout = Column(Date)
+    bought = Column(Date, nullable=False)
+    price = Column(Float, nullable=False)
+    quantity = Column(Integer, nullable=False)
+    partial = Column(Date)
+    partial_price = Column(Float)
+    closed = Column(Date)
+    close_price = Column(Float)
+    __table_args__ = (
+        UniqueConstraint('user_id', 'market', 'bought', name='uq_trade_day'),
+        UniqueConstraint('user_id', 'stock_id', 'breakout', name='uq_trade_breakout'),
+    )
+
+    @property
+    def remaining(self):
+        return 0 if self.closed else self.quantity - (self.quantity // 2 if self.partial else 0)
