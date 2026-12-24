@@ -122,7 +122,7 @@ export default function MarketSignals({ market }: { market: Market }) {
     <section className="min-w-0" aria-label="시그널 목록" aria-busy={isLoading}>
       {isLoading ? <p className="py-16 text-center text-muted-foreground" role="status">시그널을 불러오는 중입니다…</p> : error && !summary ? <div className="py-16 text-center space-y-3" role="alert"><p>시그널을 불러오지 못했습니다.</p><Button variant="outline" onClick={() => void refetch()}>다시 시도</Button></div> : signals.length === 0 ? <div className="py-16 px-4 text-center space-y-2"><p className="font-medium">현재 조건에 맞는 최신 신호가 없습니다.</p><p className="text-sm text-muted-foreground">기간이나 필터를 바꿔보세요. 지연된 분석 신호는 제외됩니다.</p>{hasFilters && <Button variant="outline" onClick={reset}>필터 초기화</Button>}</div> : <>
         <div className="@container">
-          <div className="weekly-gallery mb-4">
+          <div className="stock-gallery mb-4">
             {signals.map(signal => {
               const details = (
                 <div className="space-y-2 text-xs">

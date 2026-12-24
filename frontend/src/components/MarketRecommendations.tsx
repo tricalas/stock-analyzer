@@ -108,7 +108,7 @@ function SignalList({ items }: { items: WeeklyPick[] }) {
     {groups.map(group => group.items.length > 0 && (
     <section key={group.label} className="space-y-3">
       <h2 className="font-semibold">{group.label} <span className="text-muted-foreground text-sm">{group.items.length}종목</span></h2>
-      <div className="weekly-gallery">
+      <div className="stock-gallery">
         {group.items.map(item => <Pick key={item.stock_id} item={item} />)}
       </div>
     </section>

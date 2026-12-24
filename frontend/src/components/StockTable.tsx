@@ -98,7 +98,7 @@ function StockGallery({ stocks, ...actions }: StockTableProps) {
   const asOf = stocks[0]?.ma_snapshot_date ?? stocks[0]?.ma90_snapshot_date;
   const previews = useChartPreviews(stocks, asOf);
   return (
-    <div className="weekly-gallery">
+    <div className="stock-gallery">
       {stocks.map(stock => (
         <StockItem key={stock.id} stock={stock} {...actions} viewMode="gallery" preview={previews.get(stock.id)} />
       ))}

@@ -72,7 +72,7 @@ export default function BuyWatchlist() {
   const [market, setMarket] = useState<Market | 'all'>('all');
   const [scope, setScope] = useState('all');
   const [search, setSearch] = useState('');
-  const [gallery, setGallery] = useState(false);
+  const [gallery, setGallery] = useState(true);
   const queries = useQueries({ queries: markets.map(m => tradingQuery(user?.id, m, true)) });
   const [us, kr] = queries.map(q => q.isError ? undefined : q.data);
   const groups = { US: watchRows(us), KR: watchRows(kr) };
@@ -144,7 +144,7 @@ export default function BuyWatchlist() {
       </div>
       {!rows.length ? <p className="space-panel p-8 text-center text-sm text-muted-foreground" role="status">
         {pending ? '신호 확인 중…' : failed ? '시장별 조회 상태를 확인해 주세요.' : '조건에 맞는 종목이 없습니다.'}
-      </p> : <div className={gallery ? 'grid gap-3 @3xl:grid-cols-2 @5xl:grid-cols-3 @7xl:grid-cols-4' : 'space-panel divide-y overflow-hidden'}>
+      </p> : <div className={gallery ? 'stock-gallery' : 'space-panel divide-y overflow-hidden'}>
         {!gallery && <div aria-hidden="true" className={columns + ' hidden bg-muted/50 px-3 py-2.5 text-right text-xs text-muted-foreground @4xl:grid'}>
           <span className="text-left">종목</span><span className="text-center">일봉</span><span>재돌파</span>
           <span className="hidden @5xl:block">이탈 기간</span><span className="hidden @5xl:block">종가</span>

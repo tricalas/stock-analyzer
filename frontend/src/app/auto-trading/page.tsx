@@ -51,7 +51,7 @@ function FillSummary({ fill, market }: { fill: PaperFill; market: Market }) {
 
 function WatchList({ items, day }: { items: Reclaim[]; day: string }) {
   const previews = useChartPreviews(items, day);
-  return <div className="grid gap-4 @3xl:grid-cols-2 @5xl:grid-cols-3 @7xl:grid-cols-4">
+  return <div className="stock-gallery">
     {items.map(item => <article key={item.id} className="space-panel @container/pick min-w-0 space-y-3 p-4">
       <ReclaimChart item={item} preview={previews.get(item.id)} />
       <div className="flex flex-wrap justify-between gap-2 text-xs">
@@ -153,7 +153,7 @@ function Board({ account: a, act }: { account: Account; act: (action: Action) =>
     {!!(paper ? hold.length : holdings.length) && <section className="space-y-3">
       <div className="flex items-center justify-between gap-2"><h2 className="font-semibold text-lg">{paper ? '보유 종목' : '계속 보유'} {hold.length}</h2>
         {!paper && <Button size="sm" variant="outline" onClick={() => act({ type: 'buy' })}><Plus />기존 보유 등록</Button>}</div>
-      <div className="grid gap-4 @3xl:grid-cols-2 @5xl:grid-cols-3">{hold.map(row => <div key={row.id} className="space-panel p-4">{position(row)}</div>)}</div>
+      <div className="stock-gallery">{hold.map(row => <div key={row.id} className="space-panel p-4">{position(row)}</div>)}</div>
     </section>}
     <details className="space-panel p-4 text-sm">
       <summary className="cursor-pointer font-semibold">{paper ? '모의매매 내역' : '체결 내역'} · {a.history.length}건</summary>
