@@ -1,4 +1,4 @@
-import { Bot, ChartNoAxesCombined, List, Network, Star, Target } from "lucide-react"
+import { Bot, ChartNoAxesCombined, List, ListChecks, Network, Star, Target } from "lucide-react"
 
 export const interests = [
   {
@@ -7,7 +7,10 @@ export const interests = [
     description: "미국과 한국 주식의 종목 목록, 주간 추천, 90일 이동평균을 살펴보세요.",
     icon: ChartNoAxesCombined,
     groups: [
-      { label: "매매 관리", links: [{ title: "자동매매", href: "/auto-trading", icon: Bot }] },
+      { label: "매매 관리", links: [
+        { title: "자동매매", href: "/auto-trading", icon: Bot },
+        { title: "매수 대기", href: "/buy-watchlist", icon: ListChecks },
+      ] },
       { label: "미국 주식", links: [
         { title: "미국 주식", href: "/stocks", icon: List },
         { title: "미국 주간 추천", href: "/recommendations", icon: Star },

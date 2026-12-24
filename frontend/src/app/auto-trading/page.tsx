@@ -2,16 +2,17 @@
 
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowDownRight, ArrowUpRight, Bot, CalendarDays, Plus, RefreshCw } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, Bot, CalendarDays, ListChecks, Plus, RefreshCw } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useChartPreviews, type Preview } from '@/hooks/useChartPreviews';
 import AppLayout from '@/components/AppLayout';
 import CandleChart from '@/components/CandleChart';
-import NaverChartBadge from '@/components/NaverChartBadge';
+import Link from 'next/link';
+import { ReclaimChart, StockHeading } from '@/components/ReclaimChart';
 import { Button } from '@/components/ui/button';
-import api from '@/lib/api';
+import { tradingQuery } from '@/lib/tradingQuery';
 import { marketMoney, marketName, type Market } from '@/lib/market';
-import type { Account, Action, Holding, Instrument, Reclaim, PaperStats, PaperFill } from '@/lib/trading';
+import type { Account, Action, Holding, Reclaim, PaperStats, PaperFill } from '@/lib/trading';
 import FillDialog from './FillDialog';
 
 const pct = (v: number) => (v > 0 ? '+' : '') + v.toFixed(2) + '%';
@@ -46,32 +47,6 @@ function FillSummary({ fill, market }: { fill: PaperFill; market: Market }) {
     <p>{fill.quantity}주 × {marketMoney(fill.price, market)}</p>
     <p className="text-xs text-muted-foreground">{fill.reason}</p>
   </div>;
-}
-
-function StockHeading({ item }: { item: Instrument }) {
-  return <div className="flex flex-wrap items-center justify-between gap-2">
-    <div><h3 className="text-lg font-semibold">{item.name}</h3>
-      <p className="text-xs text-muted-foreground">{item.symbol} · {item.exchange}</p></div>
-    <NaverChartBadge stock={item} />
-  </div>;
-}
-
-function ReclaimChart({ item, preview }: { item: Reclaim; preview?: Preview }) {
-  const { pattern: p, market } = item;
-  return <>
-    <StockHeading item={item} />
-    <div className="rounded-lg bg-muted/60 px-3 py-2 text-sm space-y-1.5">
-      <div className="flex flex-wrap gap-x-3 justify-between font-semibold">
-        <span>{item.breakout} 재돌파</span>
-        <span>돌파 시 이격 {pct(p.breakout_distance ?? item.ma90_distance)}</span>
-      </div>
-      <p className="text-xs">첫 돌파 {p.first_breakout_date} → 이탈 {p.lost_date}</p>
-      <p className="text-xs">전저점 {p.low_date} · {marketMoney(p.low_price, market)}</p>
-      <p className="text-xs">이탈 후 최저 종가 {p.base_low_date} · {marketMoney(p.base_low, market)}</p>
-      <p className="text-xs text-muted-foreground">이탈 후 {p.base_sessions}거래일 · 고점 대비 저점 {pct(p.decline_percent)} · 90일선 {marketMoney(p.ma90, market)}</p>
-    </div>
-    <CandleChart item={item} {...(preview ?? { bars: [] })} marker={{ date: item.breakout, label: '재돌파' }} />
-  </>;
 }
 
 function WatchList({ items, day }: { items: Reclaim[]; day: string }) {
@@ -192,10 +167,10 @@ function Board({ account: a, act }: { account: Account; act: (action: Action) =>
         </div> : <Button variant="outline" size="sm" onClick={() => act({ type: 'undo', item: row })}>최근 기록 취소</Button>}
       </div>)}
     </details>
-    {!!watch.length && <details className="space-panel p-4 text-sm" onToggle={e => setShowWatch(e.currentTarget.open)}>
+    {!paper && !!watch.length && <details className="space-panel p-4 text-sm" onToggle={e => setShowWatch(e.currentTarget.open)}>
       <summary className="cursor-pointer font-semibold">재돌파 관찰 · {watch.length}종목</summary>
       <p className="my-3 text-muted-foreground">최근 5거래일 안에 재돌파한 종목 중 오늘 매수에 선정되지 않은 종목입니다. 이격 5% 초과 종목과 매수 한도·지수 조건으로 보류된 종목도 포함합니다.</p>
-      {showWatch && <WatchList items={watch} day={paper?.signal_day ?? a.day} />}
+      {showWatch && <WatchList items={watch} day={a.day} />}
     </details>}
     <details className="space-panel p-4 text-sm">
       <summary className="cursor-pointer font-semibold">A안 매매 기준</summary>
@@ -217,9 +192,8 @@ export default function TradingPage() {
   const [action, setAction] = useState<Action | null>(null);
   const { user } = useAuth();
   const query = useQuery({
-    queryKey: ['auto-trading', user?.id, market, automatic], enabled: !!user,
-    queryFn: async ({ signal }) => (await api.get<Account>(automatic ? '/api/trading/paper' : '/api/trading', { params: { market }, signal })).data,
-    refetchInterval: action ? false : 60000, refetchOnWindowFocus: !action, staleTime: 0, retry: 1,
+    ...tradingQuery(user?.id, market, automatic),
+    refetchInterval: action ? false : 60000, refetchOnWindowFocus: !action,
   });
   return <AppLayout fullWidth market={market}>
     <div className="@container space-y-5 tabular-nums">
@@ -231,6 +205,9 @@ export default function TradingPage() {
             <Button key={String(mode)} variant={mode === automatic ? 'outline' : 'ghost'} size="sm" aria-pressed={mode === automatic} onClick={() => setAutomatic(mode)}>{mode ? '자동 모의매매' : '수동 기록'}</Button>)}</div>
           <div className="flex gap-1 bg-muted rounded-lg p-1">{(['US', 'KR'] as const).map(m =>
             <Button key={m} variant={m === market ? 'outline' : 'ghost'} size="sm" aria-pressed={m === market} onClick={() => setMarket(m)}>{marketName(m)} 주식</Button>)}</div>
+          {automatic && <Button asChild variant="outline" size="sm">
+            <Link href="/buy-watchlist"><ListChecks />매수 대기</Link>
+          </Button>}
           <Button variant="outline" size="icon" aria-label="새로고침" disabled={query.isFetching} onClick={() => query.refetch()}><RefreshCw className={query.isFetching ? 'animate-spin' : ''} /></Button>
         </div>
       </div>

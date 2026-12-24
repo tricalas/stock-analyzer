@@ -54,14 +54,14 @@ test('investment menu has shared trading and matching US and Korean stock, weekl
   }));
   const investment = interests.find(item => item.href === '/stocks');
   assert.deepEqual(investment.groups.map(group => group.links.map(link => link.href)), [
-    ['/auto-trading'],
+    ['/auto-trading', '/buy-watchlist'],
     ['/stocks', '/recommendations', '/ma90'],
     ['/stocks/kr', '/recommendations/kr', '/ma90/kr'],
   ]);
 });
 
 test('menu and detail destinations survive Google sign-in', () => {
-  for (const path of ['/auto-trading', '/stocks/kr', '/recommendations/kr', '/signals/kr', '/signals/kr/42', '/stocks', '/recommendations', '/signals', '/backtest', '/ma90', '/ma90/kr', '/ma200']) {
+  for (const path of ['/auto-trading', '/buy-watchlist', '/stocks/kr', '/recommendations/kr', '/signals/kr', '/signals/kr/42', '/stocks', '/recommendations', '/signals', '/backtest', '/ma90', '/ma90/kr', '/ma200']) {
     const next = new URL(loginPath(path), 'https://example.test').searchParams.get('next');
     assert.equal(loginDestination(next), path);
   }
@@ -87,4 +87,22 @@ test('aborted polling stops immediately', async () => {
   globalThis.fetch = async () => Response.json({ status: 'running' });
   const controller = new AbortController(); controller.abort();
   await assert.rejects(waitForTask('task', controller.signal), { name: 'AbortError' });
+});
+
+test('watchlist keeps only the outstanding paper pick scheduled across markets', async () => {
+  const { bySignal, watchRows } = await import(moduleUrl('../src/lib/buyWatchlist.ts'));
+  const item = (id, age, gap, market = 'US') => ({
+    id, market, exchange: 'KOSDAQ', breakout: market === 'US' ? '2026-12-23' : '2026-12-24',
+    pattern: { sessions_since_breakout: age, breakout_distance: gap }, ma90_distance: 1,
+  });
+  const us = { buy: item(1, 0, 3), watch: [item(2, 1, 3), item(3, 0, 5.1), item(4, 0, 5)],
+    target: '2026-12-24', last_open: '2026-12-23', trends: { NASDAQ: { blocked: false } } };
+  const kr = { watch: [item(5, 0, 2, 'KR')], trends: { KOSDAQ: { blocked: true } } };
+  const rows = [...watchRows(kr), ...watchRows(us)].sort(bySignal);
+  assert.deepEqual(rows.map(r => r.item.id), [1, 5, 3, 4, 2]);
+  assert.deepEqual(rows.map(r => r.status), ['모의매수 예정', '지수 하락', '이격 5% 초과', '다른 종목 선정', '지난 신호']);
+  assert.deepEqual(rows.filter(r => r.scheduled).map(r => r.item.id), [1]);
+  assert.equal(watchRows({ ...us, last_open: us.target })[0].status, '시가 확인 중');
+  assert.equal(watchRows({ ...us, buy: null })[2].status, '매수 보류');
+  assert.deepEqual(watchRows(), []);
 });
