@@ -6,17 +6,21 @@ import { LayoutGrid, List, ListChecks, RefreshCw, Search } from 'lucide-react';
 import AppLayout from '@/components/AppLayout';
 import CandleChart from '@/components/CandleChart';
 import NaverChartBadge from '@/components/NaverChartBadge';
-import { ReclaimChart, ReclaimDetails } from '@/components/ReclaimChart';
+import { StockHeading, ReclaimDetails } from '@/components/ReclaimChart';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/contexts/AuthContext';
 import { useChartPreviews, type Preview } from '@/hooks/useChartPreviews';
-import { bySignal, watchRows, type WatchRow } from '@/lib/buyWatchlist';
+import { bySignal, reclaimMilestones, watchRows, type WatchRow } from '@/lib/buyWatchlist';
 import { marketMoney, marketName, type Market } from '@/lib/market';
 import { tradingQuery } from '@/lib/tradingQuery';
 
 const markets = ['US', 'KR'] as const;
 const pct = (n: number) => (n > 0 ? '+' : '') + n.toFixed(2) + '%';
 const columns = 'gap-x-3 gap-y-2 items-center grid-cols-3 @4xl:grid-cols-[minmax(8rem,1fr)_6rem_5rem_5rem_5rem_6.5rem_6.5rem] @5xl:grid-cols-[minmax(9rem,1fr)_6rem_4.5rem_5rem_6rem_5rem_5rem_6.5rem_6.5rem]';
+
+function chartStock({ item }: WatchRow) {
+  return { id: item.id, symbol: item.symbol, market: item.market, chartStart: item.pattern.low_date };
+}
 
 function Status({ row }: { row: WatchRow }) {
   const color = row.scheduled ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
@@ -30,11 +34,25 @@ function WatchItem({ row, preview, gallery }: { row: WatchRow; preview?: Preview
   const p = item.pattern;
   const price = marketMoney(item.close_price, item.market);
   const age = p.sessions_since_breakout ? p.sessions_since_breakout + '거래일 전' : '신규';
+  const chart = <CandleChart item={item} {...(preview ?? { bars: [] })} milestones={reclaimMilestones(item)} compact={!gallery}>
+    <ReclaimDetails item={item} />
+  </CandleChart>;
   if (gallery) return <article className="space-panel @container/pick min-w-0 space-y-3 p-4">
     <div className="flex items-center justify-between text-xs">
       <span>{marketName(item.market)} · {age}</span><Status row={row} />
     </div>
-    <ReclaimChart item={item} preview={preview} />
+    <StockHeading item={item} />
+    {chart}
+    <div className="rounded-lg bg-muted/60 px-3 py-2 text-xs space-y-1.5">
+      <div className="flex flex-wrap justify-between gap-1 font-medium">
+        <span>전저점 {marketMoney(p.low_price, item.market)}</span>
+        <span>이탈 후 최저 종가 {marketMoney(p.base_low, item.market)} · {p.base_low_date}</span>
+      </div>
+      <div className="flex flex-wrap gap-x-3 gap-y-1 text-muted-foreground">
+        <span>고점 대비 저점 {pct(p.decline_percent)}</span><span>이탈 후 {p.base_sessions}거래일</span>
+        <span>돌파 이격 {pct(p.breakout_distance)}</span><span>90일선 {marketMoney(p.ma90, item.market)}</span>
+      </div>
+    </div>
     <div className="flex flex-wrap justify-between gap-1 text-sm"><b>종가 {price}</b>현재 이격 {pct(item.ma90_distance)}</div>
   </article>;
   return <article className={columns + ' grid px-3 py-3 text-right text-sm hover:bg-muted/30 @4xl:py-2'}>
@@ -44,9 +62,7 @@ function WatchItem({ row, preview, gallery }: { row: WatchRow; preview?: Preview
       <span className="hidden text-xs @4xl:block @5xl:hidden">{price}</span>
     </div>
     <div className="@container/pick justify-self-end w-full max-w-28">
-      <CandleChart item={item} {...(preview ?? { bars: [] })} marker={{ date: item.breakout, label: '재돌파' }}>
-        <ReclaimDetails item={item} />
-      </CandleChart>
+      {chart}
     </div>
     <div className="text-left @4xl:text-right">
       <time dateTime={item.breakout}>{item.breakout.slice(5).replace('-', '/')}</time>
@@ -77,8 +93,8 @@ export default function BuyWatchlist() {
   const [us, kr] = queries.map(q => q.isError ? undefined : q.data);
   const groups = { US: watchRows(us), KR: watchRows(kr) };
   const charts = {
-    US: useChartPreviews(groups.US.map(r => r.item), us?.paper?.signal_day ?? us?.day),
-    KR: useChartPreviews(groups.KR.map(r => r.item), kr?.paper?.signal_day ?? kr?.day),
+    US: useChartPreviews(groups.US.map(chartStock), us?.paper?.signal_day ?? us?.day),
+    KR: useChartPreviews(groups.KR.map(chartStock), kr?.paper?.signal_day ?? kr?.day),
   };
   const all = [...groups.US, ...groups.KR];
   const selected = market === 'all' ? all : groups[market];

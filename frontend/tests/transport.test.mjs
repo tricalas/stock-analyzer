@@ -106,3 +106,18 @@ test('watchlist keeps only the outstanding paper pick scheduled across markets',
   assert.equal(watchRows({ ...us, buy: null })[2].status, '매수 보류');
   assert.deepEqual(watchRows(), []);
 });
+
+test('watch charts mark the original closing low and all three MA90 events in order', async () => {
+  const { reclaimMilestones } = await import(moduleUrl('../src/lib/buyWatchlist.ts'));
+  const events = reclaimMilestones({
+    breakout: '2026-12-23',
+    pattern: {
+      low_date: '2025-11-05', first_breakout_date: '2026-06-09', lost_date: '2026-06-10',
+      base_low_date: '2026-11-16', sessions_since_breakout: 1,
+    },
+  });
+  assert.deepEqual(events.map(m => [m.label, m.date]), [
+    ['전저점', '2025-11-05'], ['최초 돌파', '2026-06-09'], ['이탈', '2026-06-10'], ['재돌파', '2026-12-23'],
+  ]);
+  assert.equal(new Set(events.map(m => m.color)).size, 4);
+});

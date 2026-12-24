@@ -27,3 +27,12 @@ export function bySignal(a: WatchRow, b: WatchRow) {
     || a.item.pattern.sessions_since_breakout - b.item.pattern.sessions_since_breakout
     || b.item.breakout.localeCompare(a.item.breakout);
 }
+
+export function reclaimMilestones({ pattern, breakout }: Reclaim) {
+  return [
+    { date: pattern.low_date, label: '전저점', color: 'text-blue-700 dark:text-blue-400' },
+    { date: pattern.first_breakout_date, label: '최초 돌파', color: 'text-violet-700 dark:text-violet-400' },
+    { date: pattern.lost_date, label: '이탈', color: 'text-rose-700 dark:text-rose-400' },
+    { date: breakout, label: '재돌파', color: 'text-emerald-700 dark:text-emerald-400' },
+  ];
+}

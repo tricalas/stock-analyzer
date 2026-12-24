@@ -282,9 +282,10 @@ function maPath(period: 90 | 200, market: Market) {
 }
 
 export const stockApi = {
-  getChartPreviews: async (ids: number[], asOf: string | undefined, signal: AbortSignal) => {
+  getChartPreviews: async (ids: number[], asOf: string | undefined, signal: AbortSignal, starts?: string[]) => {
     const params = new URLSearchParams();
     ids.forEach(id => params.append('ids', String(id)));
+    starts?.forEach(date => params.append('starts', date));
     if (asOf) params.set('as_of', asOf);
     return (await api.get<Record<number, { symbol: string; market: string; chart: ChartCandle[] }>>(
       '/api/stocks/chart-previews', { params, signal }

@@ -27,8 +27,32 @@ function plot(bars: ChartCandle[], width: number, height: number) {
   return { x, y, step, candles, lines };
 }
 
-function Candles({ bars, hit, marker, active, onMove }: {
-  bars: ChartCandle[]; hit: number; marker?: string; active?: number; onMove?: (index: number) => void;
+type Milestone = { date: string; label: string; color: string };
+type ChartEvent = Milestone & { index: number };
+
+function EventLabels({ events, select, active }: {
+  events: ChartEvent[]; select?: (i: number) => void; active?: number;
+}) {
+  return <span className="flex gap-1">
+    {events.map(({ label, date, color, index }) => {
+      const content = <>
+        <span className="block text-xs font-semibold">{label}</span>
+        <span className="block text-[11px] tabular-nums">{date.slice(2).replaceAll('-', '.')}</span>
+        {index < 0 && <span className="block text-[10px]">일봉 없음</span>}
+      </>;
+      const style = 'min-w-0 flex-1 rounded-md bg-current/5 py-1 text-center ' + color;
+      return select
+        ? <button key={label} type="button" disabled={index < 0} aria-pressed={active === index}
+            className={style + ' hover:bg-current/10 aria-pressed:ring-1 disabled:opacity-60'}
+            onClick={() => select(index)}>{content}</button>
+        : <span key={label} className={style}>{content}</span>;
+    })}
+  </span>;
+}
+
+function Candles({ bars, hit, marker, events, compact, active, onMove }: {
+  bars: ChartCandle[]; hit: number; marker?: string; events?: ChartEvent[]; compact?: boolean;
+  active?: number; onMove?: (index: number) => void;
 }) {
   const width = onMove ? 660 : 320;
   const height = onMove ? 280 : 184;
@@ -58,6 +82,20 @@ function Candles({ bars, hit, marker, active, onMove }: {
         <rect x={labelX - 24} y="1" width="48" height="18" rx="5" fill="currentColor" fillOpacity=".13" />
         <text x={labelX} y="14" fontWeight="600" fontSize="11" fill="currentColor" textAnchor="middle">{marker}</text>
       </g>}
+      {/* Fixed label slots keep consecutive sessions legible. Points stay on the exact close. */}
+      {events?.map(({ index, label, color, date }, slot) => {
+        if (index < 0) return null;
+        const cx = x(index), cy = y(bars[index].close);
+        const from = width * (slot + 0.5) / events.length;
+        return <g key={label} className={color}>
+          <title>{label} · {date}</title>
+          {!compact && <>
+            <path d={`M${from} 0 L${cx} 22`} stroke="currentColor" strokeWidth="1.2" opacity=".8" />
+            <path d={`M${cx} 22 V${cy}`} stroke="currentColor" opacity=".8" strokeDasharray="3 2" />
+          </>}
+          <circle cx={cx} cy={cy} r={onMove ? 5 : compact ? 7 : 3.8} fill="currentColor" stroke="var(--card)" strokeWidth="1.4" />
+        </g>;
+      })}
       {active != null && <g stroke="currentColor" opacity=".75">
         <path d={`M${x(active)} 20V${height}M0 ${y(bars[active].close)}H${width}`} strokeDasharray="3 3" />
         <circle cx={x(active)} cy={y(bars[active].close)} r="3" fill="var(--card)" />
@@ -66,7 +104,9 @@ function Candles({ bars, hit, marker, active, onMove }: {
   );
 }
 
-function ExpandedChart({ bars, hit, marker, market }: { bars: ChartCandle[]; hit: number; marker?: string; market: string }) {
+function ExpandedChart({ bars, hit, marker, events, market }: {
+  bars: ChartCandle[]; hit: number; marker?: string; events?: ChartEvent[]; market: string;
+}) {
   const initial = hit >= 0 ? hit : bars.length - 1;
   const [active, setActive] = useState(initial);
   const bar = bars[active] ?? bars[initial];
@@ -79,36 +119,44 @@ function ExpandedChart({ bars, hit, marker, market }: { bars: ChartCandle[]; hit
         <span className="text-violet-600 dark:text-violet-400">90일선 {bar.ma90 == null ? '—' : marketMoney(bar.ma90, market)}</span>
         <span className="text-orange-600 dark:text-orange-400">200일선 {bar.ma200 == null ? '이력 부족' : marketMoney(bar.ma200, market)}</span>
       </div>
-      <Candles bars={bars} hit={hit} marker={marker} active={active} onMove={setActive} />
+      <div>
+        {events && <EventLabels events={events} select={setActive} active={active} />}
+        <Candles bars={bars} hit={hit} marker={marker} events={events} active={active} onMove={setActive} />
+      </div>
       <input type="range" className="w-full accent-violet-600" aria-label="거래일 선택" aria-valuetext={bar.date}
         min="0" max={bars.length - 1} value={active} onChange={e => setActive(+e.target.value)} />
       <div className="flex items-center justify-between text-xs text-muted-foreground">
         <span>{bars[0].date}</span>
-        <button className="rounded-md bg-emerald-500/10 px-2 py-1.5 font-medium text-emerald-700 dark:text-emerald-400" onClick={() => setActive(initial)}>{marker && hit >= 0 ? marker + '일로' : '마지막 거래일로'}</button>
+        <button className="rounded-md bg-emerald-500/10 px-2 py-1.5 font-medium text-emerald-700 dark:text-emerald-400" onClick={() => setActive(events ? bars.length - 1 : initial)}>{marker && hit >= 0 ? marker + '일로' : '마지막 거래일로'}</button>
         <span>{bars[bars.length - 1].date}</span>
       </div>
     </>
   );
 }
 
-export default function CandleChart({ item, bars, marker, children, loading, failed }: {
+export default function CandleChart({ item, bars, marker, milestones, compact, children, loading, failed }: {
   item: { name: string; symbol: string; market: string };
   bars: ChartCandle[];
   marker?: { date: string; label: string };
+  milestones?: Milestone[];
+  compact?: boolean;
   children?: React.ReactNode;
   loading?: boolean;
   failed?: boolean;
 }) {
-  const hit = marker ? bars.findIndex(b => b.date === marker.date) : -1;
+  const events = milestones?.map(m => ({ ...m, index: bars.findIndex(b => b.date === m.date) }));
+  const hit = marker ? bars.findIndex(b => b.date === marker.date) : events?.at(-1)?.index ?? -1;
   const note = marker && hit >= 0 ? ` · ${marker.date} ${marker.label}` : '';
+  const eventNote = events?.map(e => ' · ' + e.label + ' ' + e.date).join('') ?? '';
   const last = bars[bars.length - 1];
   return (
     <Dialog>
       <DialogTrigger asChild>
         <button type="button" className="group block w-full rounded-lg bg-muted/25 py-1 @min-[225px]/pick:px-1 @min-[225px]/pick:py-2 ring-inset hover:ring-1 hover:ring-border"
-          aria-label={`${item.name} 차트 확대${note}`}>
+          aria-label={`${item.name} 차트 확대${note}${eventNote}`}>
           {!last ? <span className="grid aspect-[2/1] place-items-center text-xs text-muted-foreground">{loading ? '로딩 중…' : failed ? '조회 실패' : '일봉 부족'}</span> : <>
-          <Candles bars={bars} hit={hit} marker={marker?.label} />
+          {events && !compact && <EventLabels events={events} />}
+          <Candles bars={bars} hit={hit} marker={marker?.label} events={events} compact={compact} />
           <span className="hidden @min-[225px]/pick:flex items-center justify-between px-1 text-[11px] tabular-nums text-muted-foreground">
             <span>{bars[0].date.slice(5).replace('-', '/')}</span>
             <span className="inline-flex items-center gap-1"><span className="h-0.5 w-4 bg-violet-600 dark:bg-violet-400" />90일선{last.ma90 == null && ' —'}</span>
@@ -121,7 +169,7 @@ export default function CandleChart({ item, bars, marker, children, loading, fai
       <DialogContent className="sm:max-w-3xl max-h-[90dvh] overflow-y-auto p-4 sm:p-6">
         <DialogTitle className="pr-6">{item.name} · {item.symbol}</DialogTitle>
         <DialogDescription>{last ? `${last.date}까지 ${bars.length}거래일 일봉${note}` : '확정 일봉을 표시할 수 없습니다.'}</DialogDescription>
-        {last && <ExpandedChart key={last.date} bars={bars} hit={hit} marker={marker?.label} market={item.market} />}
+        {last && <ExpandedChart key={bars[0].date + last.date} bars={bars} events={events} hit={hit} marker={marker?.label} market={item.market} />}
         {children}
       </DialogContent>
     </Dialog>

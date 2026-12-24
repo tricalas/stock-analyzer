@@ -23,8 +23,12 @@ router = APIRouter(dependencies=[Depends(get_current_user)])
 
 @router.get("/api/stocks/chart-previews")
 def chart_previews(ids: List[int] = Query(..., min_length=1, max_length=30),
-                   as_of: Optional[date] = None, db: Session = Depends(get_db)):
-    return stock_previews(db, ids, as_of)
+                   as_of: Optional[date] = None,
+                   starts: Optional[List[date]] = Query(None, max_length=30),
+                   db: Session = Depends(get_db)):
+    if starts and len(starts) != len(ids):
+        raise HTTPException(status_code=422, detail="Provide one chart start date per stock.")
+    return stock_previews(db, ids, as_of, dict(zip(ids, starts or [])))
 
 
 @router.get("/api/stocks/search", response_model=schemas.StockListResponse)

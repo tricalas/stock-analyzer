@@ -237,6 +237,30 @@ class WeeklyRecommendations(fixtures.Regressions):
             self.db.commit()
             self.assertNotIn(str(self.stock.id),charts(self.day))
 
+    def test_chart_start_extends_past_120_sessions_with_warmup_and_respects_gaps(self):
+        prices, _ = self.ready()
+        days = screening_sessions(self.day)
+        url = '/api/stocks/chart-previews'
+        params = dict(ids=[self.stock.id], as_of=str(self.day), starts=[str(days[-145])])
+        with patch('app.chart_previews.latest_session', return_value=(self.day, None)):
+            def chart():
+                response = self.client.get(url, params=params, headers=self.headers())
+                self.assertEqual(response.status_code, 200, response.text)
+                return response.json()[str(self.stock.id)]['chart']
+            bars = chart()
+            self.assertEqual(len(bars), 157)
+            self.assertEqual(bars[0]['date'], str(days[-157]))
+            self.assertEqual(bars[-1]['date'], str(self.day))
+            self.assertIsNotNone(bars[0]['ma200'])
+            self.assertEqual(bars[-1]['ma90'], 100)
+            prices[days[-135]].updated_at = session_close(days[-135])-timedelta(minutes=1)
+            self.db.commit()
+            self.assertEqual(len(chart()), 134)
+            params['starts'] = [str(days[-20])]
+            self.assertEqual(len(chart()), 120)
+            params['starts'].append(str(days[-10]))
+            self.assertEqual(self.client.get(url, params=params, headers=self.headers()).status_code, 422)
+
     def test_older_price_break_keeps_newer_chart_without_crossing_the_break(self):
         from app.chart_previews import stock_previews
         prices, _ = self.ready()
