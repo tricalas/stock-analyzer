@@ -51,6 +51,7 @@ function WatchItem({ row, preview, gallery }: { row: WatchRow; preview?: Preview
       <div className="flex flex-wrap gap-x-3 gap-y-1 text-muted-foreground">
         <span>고점 대비 저점 {pct(p.decline_percent)}</span><span>이탈 후 {p.base_sessions}거래일</span>
         <span>돌파 이격 {pct(p.breakout_distance)}</span><span>90일선 {marketMoney(p.ma90, item.market)}</span>
+        {p.last_above_ma200_date && <span className="text-orange-700 dark:text-orange-400">최근 200일선 상회일 {p.last_above_ma200_date}</span>}
       </div>
     </div>
     <div className="flex flex-wrap justify-between gap-1 text-sm"><b>종가 {price}</b>현재 이격 {pct(item.ma90_distance)}</div>
@@ -112,7 +113,7 @@ export default function BuyWatchlist() {
       <header className="flex items-start justify-between gap-3">
         <div>
           <h1 className="space-page-title flex items-center gap-2"><ListChecks />매수 대기</h1>
-          <p className="mt-1.5 text-sm text-muted-foreground">전저점을 지킨 뒤 최근 5거래일 내에 90일선을 재돌파한 종목입니다. 재돌파 당일 종가가 90일선 위 5% 이내일 때만 모의매수를 검토합니다.</p>
+          <p className="mt-1.5 text-sm text-muted-foreground">전저점을 지키고 최근 5거래일 내에 90일선을 재돌파한 종목 중, 차트에 보이는 기간에 종가가 하루라도 200일선을 넘은 종목만 표시합니다. 모의매수는 재돌파 당일 종가가 90일선 위 5% 이내일 때만 검토합니다.</p>
         </div>
         <Button variant="outline" size="icon" aria-label="새로고침" disabled={fetching} onClick={() => queries.forEach(q => void q.refetch())}>
           <RefreshCw className={fetching ? 'animate-spin' : ''} />

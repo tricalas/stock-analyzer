@@ -38,6 +38,11 @@ def chart_points(prices, days, start=None):
             break
         bars.append(bar)
     bars.reverse()
+    return visible_chart_points(bars, start)
+
+
+def visible_chart_points(bars, start=None):
+    """Use the same visible dates and MA warm-up for validated bars in charts and entry scans."""
     if not bars:
         return []
     closes = [bar['close_price'] for bar in bars]

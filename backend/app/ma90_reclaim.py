@@ -1,11 +1,13 @@
 """MA90 reclaims that preserve the closing low preceding the original breakout."""
+from datetime import date
 import math
 
+from app.chart_previews import visible_chart_points
 from app.weekly_recommendations import (
     MA_PERIOD, WEEKLY_SESSIONS, breakout_inputs, candidate_evidence,
 )
 
-ENTRY_RULE = 'ma90-reclaim-5-v1'
+ENTRY_RULE = 'ma90-reclaim-5-ma200-v2'
 MAX_ENTRY_DISTANCE = 5
 
 
@@ -44,6 +46,13 @@ def reclaim_evidence(prices, day, market='US'):
     else:
         return 'no_first_cross', None
 
+    # Only displayed closes count. Earlier bars may warm up MA200 but cannot qualify a stock.
+    points = visible_chart_points(bars, date.fromisoformat(previous['low_date']))
+    last_above = next((p['date'] for p in reversed(points)
+                       if p['ma200'] is not None and p['close'] > p['ma200']), None)
+    if last_above is None:
+        return 'never_above_ma200', None
+
     # The prior session closed below MA90 by construction. No limit on the
     # time spent below the line or on volatility while the original low holds.
     lost = next(j for j in range(i+1, hit) if sides[j] < 0)
@@ -52,6 +61,7 @@ def reclaim_evidence(prices, day, market='US'):
     pattern = dict(first_breakout_date=str(first_day), lost_date=str(bars[lost]['date']),
                    low_date=previous['low_date'], low_price=previous['low_price'],
                    decline_percent=previous['decline_percent'], base_sessions=len(base),
+                   last_above_ma200_date=str(last_above),
                    base_low=min(base), base_low_date=str(bars[lost+base.index(min(base))]['date']),
                    breakout_distance=(closes[hit]/hit_ma-1)*100, breakout_date=str(breakout), breakout_ma90=hit_ma,
                    ma90=current_ma, sessions_since_breakout=-offset-1)

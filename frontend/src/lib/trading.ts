@@ -8,6 +8,7 @@ export type Reclaim = Instrument & {
   breakout: string; ma90_distance: number; close_price: number;
   pattern: {
     decline_percent: number; ma90: number; low_date: string; low_price: number;
+    last_above_ma200_date?: string;
     first_breakout_date: string; lost_date: string; base_low: number; base_sessions: number;
     base_low_date: string; breakout_distance: number; sessions_since_breakout: number;
   };

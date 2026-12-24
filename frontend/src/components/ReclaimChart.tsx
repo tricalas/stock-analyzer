@@ -30,6 +30,7 @@ export function ReclaimDetails({ item }: { item: Reclaim }) {
         <span>{item.breakout} 재돌파</span>
         <span>돌파 시 이격 {pct(p.breakout_distance ?? item.ma90_distance)}</span>
       </div>
+      {p.last_above_ma200_date && <p className="text-xs text-orange-700 dark:text-orange-400">최근 200일선 상회일 {p.last_above_ma200_date}</p>}
       <p className="text-xs">첫 돌파 {p.first_breakout_date} → 이탈 {p.lost_date}</p>
       <p className="text-xs">전저점 {p.low_date} · {marketMoney(p.low_price, market)}</p>
       <p className="text-xs">이탈 후 최저 종가 {p.base_low_date} · {marketMoney(p.base_low, market)}</p>

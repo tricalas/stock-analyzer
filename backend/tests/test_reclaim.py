@@ -21,6 +21,11 @@ class Reclaim(unittest.TestCase):
                                    high_price=p+1, volume=1000, updated_at=session_close(d, market))
                 for d, p in zip(days, closes)}
 
+    @staticmethod
+    def set_price(bar, price):
+        bar.open_price = bar.close_price = price
+        bar.high_price, bar.low_price = price + 1, price - 1
+
     def test_first_cross_only_belongs_to_weekly(self):
         bars = self.history([82, 102])
         self.assertIsNotNone(candidate_evidence(bars, self.day)[1])
@@ -36,6 +41,45 @@ class Reclaim(unittest.TestCase):
                     self.assertEqual(item['pattern']['base_sessions'], len(base))
                     self.assertEqual(item['pattern']['low_price'], 82)
                     self.assertEqual(item['pattern']['base_low'], min(base))
+
+    def test_only_visible_closes_above_daily_ma200_qualify(self):
+        for market in ('US', 'KR'):
+            data = self.history([82, 102, 97, 103], market)
+            days = list(data)
+            # Declining from a high enough plateau to keep the recent MA90 crosses below MA200.
+            for d in days[:-162]:
+                self.set_price(data[d], 130)
+            self.set_price(data[days[-121]], 132)
+            data[days[-120]].high_price = 132  # Wick only. Day -121 is outside the preview.
+            self.assertEqual(reclaim_evidence(data, self.day, market), ('never_above_ma200', None))
+            self.set_price(data[days[-120]], 132)
+            status, item = reclaim_evidence(data, self.day, market)
+            self.assertEqual(status, 'matched')
+            self.assertEqual(item['pattern']['last_above_ma200_date'], str(days[-120]))
+
+    def test_pre_low_lead_in_counts_when_chart_extends_beyond_120_sessions(self):
+        data = self.history([82, 102] + [97] * 148 + [96, 98])
+        # Keep the original MA90 breakout below MA200, leaving only the preceding peak above it.
+        for bar in list(data.values())[:95]:
+            self.set_price(bar, 110)
+        status, item = reclaim_evidence(data, self.day)
+        self.assertEqual(status, 'matched')
+        self.assertEqual(item['pattern']['last_above_ma200_date'], str(list(data)[-158]))
+
+    def test_ma200_requires_history_and_a_strictly_higher_close(self):
+        data = self.history([82, 102, 97, 103])
+        days = list(data)
+        short = {d: data[d] for d in days[-199:]}
+        self.assertEqual(reclaim_evidence(short, self.day), ('never_above_ma200', None))
+        # Exactly 200 observations, only today's MA200 is available.
+        data = {d: data[d] for d in days[-200:]}
+        for d in days[-200:-170]:
+            self.set_price(data[d], 116)
+        self.set_price(data[days[-200]], 102)
+        self.assertEqual(sum(b.close_price for b in data.values()), 200 * 103)
+        self.assertEqual(reclaim_evidence(data, self.day), ('never_above_ma200', None))
+        data[self.day].close_price = 103.01
+        self.assertEqual(reclaim_evidence(data, self.day)[1]['pattern']['last_above_ma200_date'], str(self.day))
 
     def test_repeat_cross_retains_the_original_floor(self):
         data = self.history([82, 102, 93, 104, 96, 90, 103])
