@@ -133,6 +133,25 @@ class PaperTrading(unittest.TestCase):
         self.assertIsNone(self.db.query(PaperPosition).first())
         self.assertTrue(self.db.query(PaperSession).one().outcome['skipped'])
 
+    def test_reset_date_is_independent_of_signal_day_and_survives_plan_refresh(self):
+        self.assertIsNone(self.view()['paper']['start'])
+        self.tick(self.before)
+        self.assertEqual(self.view()['paper']['start'], self.friday)
+        row = self.db.query(PaperSession).one()
+        row.plan = dict(row.plan, entry_rule='old', reset_on=str(self.monday))
+        self.db.commit()
+        self.tick(self.before)
+        view = self.view()
+        self.assertEqual(view['paper']['start'], self.monday)
+        self.assertEqual(view['paper']['signal_day'], self.friday)
+        self.assertEqual(view['target'], self.monday)
+        self.assertEqual(view['cash'], CAPITAL)
+        self.bar(self.monday, 100, 101)
+        self.ready(self.monday)
+        self.tick(datetime(2026, 12, 14, 22, tzinfo=timezone.utc))
+        self.assertEqual(self.view(self.monday)['paper']['start'], self.monday)
+        self.assertEqual(self.db.query(PaperPosition).one().bought, self.monday)
+
     def test_legacy_pending_buy_rechecked_once_without_changing_filled_orders(self):
         self.tick(self.before)
         row = self.db.query(PaperSession).one()

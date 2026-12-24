@@ -90,6 +90,8 @@ def freeze(db, user, market, day, now, *, pending=None):
         # Upgrade only unexecuted entry plans. Keep all scheduled sales intact.
         row = pending
         plan['sells'] = row.plan['sells']
+        if 'reset_on' in row.plan:
+            plan['reset_on'] = row.plan['reset_on']
         row.plan = jsonable_encoder(plan)
     db.flush()
     return row
@@ -217,7 +219,10 @@ def paper_dashboard(db, user, market, day, now):
                             closed=t.closed, close_price=t.close_price, reason=t.close_reason,
                             profit=round(profit) if profit is not None else None,
                             return_pct=profit / cost * 100 if profit is not None else None))
-    first = db.query(PaperSession.day).filter_by(user_id=user.id, market=market).order_by(PaperSession.day).first()
+    # A reset can use the previous market close for a still-upcoming opening auction.
+    first = (db.query(PaperSession.day, PaperSession.plan['reset_on'].as_string().label('reset_on'))
+             .filter_by(user_id=user.id, market=market).order_by(PaperSession.day).first())
+    start = date.fromisoformat(first.reset_on) if first and first.reset_on else first.day if first else None
     return dict(market=market, day=day, target=target, last_open=target if opened else day,
                 cash=round(cash), budget=max(0, min(LIMIT, cash)), fx=FX[market], fee=FEE,
                 holdings=holdings, history=history, month_count=sum(t.bought.replace(day=1) == target.replace(day=1)
@@ -225,6 +230,6 @@ def paper_dashboard(db, user, market, day, now):
                 trends=plan.get('trends', {}), missing=plan.get('missing', 0),
                 buy=plan.get('buy') if outstanding else None, watch=plan.get('watch', []),
                 reason=plan.get('reason') if current else '확정 일봉과 자동 분석을 기다리고 있습니다.',
-                paper=dict(**performance(trades, market, holdings), start=first[0] if first else None,
+                paper=dict(**performance(trades, market, holdings), start=start,
                            signal_day=row.day if current else None,
                            outcome=row.outcome if current else None))
