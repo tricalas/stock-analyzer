@@ -140,11 +140,11 @@ const StockItem = React.memo<StockItemProps>(({
     const last = preview.bars.at(-1);
     const matches = !isSnapshot || (last?.date === (stock.ma_snapshot_date ?? stock.ma90_snapshot_date)
       && last?.close === stock.current_price);
-    const price = stock.current_price ?? stock.latest_price;
     const percent = stock.change_percent ?? stock.latest_change_percent;
     const summary = (
       <div className="space-y-3">
         <div className="flex flex-wrap gap-3 justify-between text-sm tabular-nums">
+          {isSnapshot && <div><p className="text-xs text-muted-foreground">기준일 종가</p>{stock.current_price != null ? marketMoney(stock.current_price, stock.market) : '—'}</div>}
           <div><p className="text-xs text-muted-foreground">등락률</p>
             <span className={cn('font-medium', getTextColor(percent ?? 0))}>{formatPercent(percent)}</span></div>
           <div><p className="text-xs text-muted-foreground">{maPeriod}일선 이격</p>{formatPercent(maDistance ?? undefined)}</div>
@@ -153,38 +153,34 @@ const StockItem = React.memo<StockItemProps>(({
         </div>
         {isSnapshot ? snapshotDetails : <FreshnessDetails value={stock.freshness} />}
         <div className="flex flex-wrap gap-1.5 border-t pt-3">{tagButtons}</div>
-        {!archived && <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-          <NaverChartBadge stock={stock} />
-          <div className="flex flex-wrap gap-3 text-muted-foreground">
-            {onShowChart && <button className="hover:underline" onClick={() => onShowChart(stock)}>시세 상세</button>}
-            {!isSnapshot && stock.market === 'US' && <Link className="hover:underline" href={`/backtest?stock_id=${stock.id}`}>백테스트</Link>}
-            <Link className="hover:underline" href={`/signals/${stock.market === 'KR' ? 'kr/' : ''}${stock.id}`}>상세 분석 ↗</Link>
-          </div>
+        {!archived && <div className="flex flex-wrap justify-end gap-3 text-xs text-muted-foreground">
+          {onShowChart && <button className="hover:underline" onClick={() => onShowChart(stock)}>시세 상세</button>}
+          {!isSnapshot && stock.market === 'US' && <Link className="hover:underline" href={`/backtest?stock_id=${stock.id}`}>백테스트</Link>}
+          <Link className="hover:underline" href={`/signals/${stock.market === 'KR' ? 'kr/' : ''}${stock.id}`}>상세 분석 ↗</Link>
         </div>}
       </div>
     );
     return (
       <article className="space-panel @container/pick min-w-0 self-start p-1.5 @min-[520px]:p-2 @min-[820px]:p-4 space-y-2" aria-label={stock.name}>
-        <div className="text-center @min-[225px]/pick:text-left @min-[225px]/pick:flex items-center justify-between gap-2">
+        <div className="flex items-center justify-between gap-1 @min-[225px]/pick:gap-2">
           <div className="min-w-0">
-            <button disabled={archived} className="block max-w-full mx-auto @min-[225px]/pick:mx-0 text-xs @min-[225px]/pick:text-base font-semibold truncate hover:underline"
+            <button disabled={archived} className="block max-w-full text-xs @min-[225px]/pick:text-base font-semibold truncate hover:underline"
               title={stock.name} onClick={() => (onStockClick ?? onShowChart)?.(stock)}>
               <span className="@min-[225px]/pick:hidden">{stock.market === 'US' ? stock.symbol : stock.name}</span>
               <span className="hidden @min-[225px]/pick:inline">{stock.name}</span>
             </button>
             <p className="hidden @min-[225px]/pick:block truncate text-xs text-muted-foreground">{stock.symbol} · {stock.exchange ?? marketName(stock.market)}</p>
           </div>
-          <div className="shrink-0 @min-[225px]/pick:text-right">
-            <p className="text-[11px] @min-[225px]/pick:text-base font-semibold tabular-nums truncate">{price != null ? marketMoney(price, stock.market) : '—'}</p>
-            <p className="hidden @min-[225px]/pick:block text-xs text-muted-foreground">{isSnapshot ? '기준일 종가' : '현재가'}</p>
-          </div>
+          {!archived && <NaverChartBadge stock={stock} inHeader />}
         </div>
-        <CandleChart item={stock} {...preview} bars={matches ? preview.bars : []}>{summary}</CandleChart>
+        <CandleChart item={stock} {...preview} bars={matches ? preview.bars : []}>
+          {summary}
+          {!archived && <div><NaverChartBadge stock={stock} /></div>}
+        </CandleChart>
         <div className="@min-[225px]/pick:hidden text-center text-[11px] tabular-nums">
           <p className={getTextColor(percent ?? 0)}>{formatPercent(percent)}</p>
           {isSnapshot && <p>{maPeriod}일 {formatPercent(maDistance ?? undefined)}</p>}
         </div>
-        {!archived && <div className="@min-[225px]/pick:hidden"><NaverChartBadge stock={stock} /></div>}
         <div className="@min-[225px]/pick:hidden">{tagButtons}</div>
         <div className="hidden @min-[225px]/pick:block">{summary}</div>
       </article>

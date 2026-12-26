@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { ArrowDownRight, ArrowRight, ChevronDown, Globe2, Home, LogIn, LogOut, Menu, Network, Orbit, Settings, Star, Tag, UserRound } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTags } from '@/contexts/TagContext';
+import { navigationTags } from '@/lib/tag-navigation';
 import { interests } from '@/components/space-dashboard/interests';
 import SolarNavigation from '@/components/SolarNavigation';
 import SearchBar from '@/components/SearchBar';
@@ -20,7 +21,7 @@ const navigation = [
 export default function HomePage() {
   const { user, logout, isAuthenticated, loading } = useAuth();
   const { tags } = useTags();
-  const visibleTags = tags.filter(tag => !['error', 'dislike'].includes(tag.name));
+  const visibleTags = navigationTags(tags);
   const favoriteTag = visibleTags.find(tag => tag.name === 'favorite' || tag.name === 'favorites');
 
   return (

@@ -8,6 +8,7 @@ import {
 import { useAuth } from "@/contexts/AuthContext"
 import { useTags } from "@/contexts/TagContext"
 import { operationsRequest, type OperationsOverview } from "@/lib/operations"
+import { navigationTags } from "@/lib/tag-navigation"
 import { SpaceSidebar, type MenuLink } from "./space-sidebar"
 
 const tagIcons: Record<string, LucideIcon> = { Star, ThumbsDown, ShoppingCart, ThumbsUp, Eye, TrendingUp, AlertCircle, Trash2 }
@@ -19,8 +20,8 @@ export function AppSidebar() {
     queryKey: ["operations", user?.id], enabled: !!user?.is_admin,
     queryFn: () => operationsRequest<OperationsOverview>("/overview"), refetchInterval: 30000,
   })
-  const tagLinks = tags.filter(tag => !["error", "dislike"].includes(tag.name)).map(tag => ({
-    title: tag.display_name, href: `/tags/${tag.name}`, icon: tagIcons[tag.icon || ""] || Star,
+  const tagLinks = navigationTags(tags).map(tag => ({
+    title: tag.display_name, href: `/tags/${encodeURIComponent(tag.name)}`, icon: tagIcons[tag.icon || ""] || Star,
   }))
   const adminLinks: MenuLink[] = []
   if (user?.is_admin) {
@@ -33,7 +34,7 @@ export function AppSidebar() {
       { title: "데이터 없는 종목", href: "/settings/no-history", icon: Trash2 },
       { title: "태그 관리", href: "/settings/tags", icon: Tag },
       { title: "사용자 관리", href: "/settings/users", icon: Users },
-      { title: "숨겨진 태그", href: "/settings/hidden-tags", icon: EyeOff },
+      { title: "에러·제외 태그", href: "/settings/hidden-tags", icon: EyeOff },
     )
   }
 

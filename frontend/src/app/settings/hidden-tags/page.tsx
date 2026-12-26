@@ -2,7 +2,6 @@
 
 import Link from 'next/link';
 import { AlertCircle, ThumbsDown, ArrowUpRight } from 'lucide-react';
-import { Card, CardContent } from '@/components/ui/card';
 
 export default function HiddenTagsPage() {
   const hiddenTags = [
@@ -26,9 +25,9 @@ export default function HiddenTagsPage() {
     <div className="space-y-6">
       {/* Header */}
       <div>
-        <h1 className="space-page-title">숨겨진 태그</h1>
+        <h1 className="space-page-title">에러·제외 태그</h1>
         <p className="text-sm text-muted-foreground mt-1">
-          사이드바에 표시되지 않는 특수 태그들입니다.
+          투자 메뉴의 ‘내 태그’에서도 에러와 제외 종목을 확인할 수 있습니다.
         </p>
       </div>
 
@@ -52,15 +51,6 @@ export default function HiddenTagsPage() {
         })}
       </div>
 
-      {/* 안내 */}
-      <Card className="bg-muted/50">
-        <CardContent className="p-4">
-          <p className="text-sm text-muted-foreground">
-            이 태그들은 시스템에서 자동으로 관리되며, 사이드바에는 표시되지 않습니다.
-            관리자만 이 페이지를 통해 접근할 수 있습니다.
-          </p>
-        </CardContent>
-      </Card>
     </div>
   );
 }
