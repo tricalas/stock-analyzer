@@ -1,3 +1,4 @@
+import StockTagButtons from '@/components/StockTagButtons';
 import type { Preview } from '@/hooks/useChartPreviews';
 import CandleChart from '@/components/CandleChart';
 import NaverChartBadge from '@/components/NaverChartBadge';
@@ -18,7 +19,10 @@ export function ReclaimChart({ item, preview }: { item: Reclaim; preview?: Previ
   return <>
     <StockHeading item={item} />
     <ReclaimDetails item={item} />
-    <CandleChart item={item} {...(preview ?? { bars: [] })} marker={{ date: item.breakout, label: '재돌파' }} />
+    <CandleChart item={item} {...(preview ?? { bars: [] })} marker={{ date: item.breakout, label: '재돌파' }}>
+      <StockTagButtons stockId={item.id} name={item.name} />
+    </CandleChart>
+    <StockTagButtons stockId={item.id} name={item.name} />
   </>;
 }
 

@@ -63,6 +63,8 @@ class PaperTrading(unittest.TestCase):
             self.assertEqual(mock.call_count, 2)
         v = self.view()
         self.assertEqual(len(v['holdings']), 1)
+        self.assertEqual(v['paper']['outcome']['fills'][0]['stock_id'], self.stock.id)
+        self.assertEqual(v['history'][0]['stock_id'], self.stock.id)
         self.assertEqual((v['holdings'][0]['quantity'], v['holdings'][0]['price']), (194, 110))
         self.assertEqual(v['paper']['profit'], round(-194 * 110 * 1400 * .001))
         self.assertIsNone(v['paper']['win_pct'])

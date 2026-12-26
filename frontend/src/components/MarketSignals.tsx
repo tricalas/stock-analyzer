@@ -1,11 +1,12 @@
 'use client';
 
+import StockTagButtons from '@/components/StockTagButtons';
 import { marketName, type Market } from '@/lib/market';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { Activity, ArrowDown, ArrowUp, ExternalLink, RefreshCw, Search, Star } from 'lucide-react';
-import { Toaster, toast } from 'sonner';
+import { Activity, ArrowDown, ArrowUp, ExternalLink, RefreshCw, Search } from 'lucide-react';
+import { Toaster } from 'sonner';
 import CandleChart from './CandleChart';
 import { useChartPreviews } from '@/hooks/useChartPreviews';
 import AppLayout from '@/components/AppLayout';
@@ -16,7 +17,6 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { useTimezone } from '@/hooks/useTimezone';
 import { apiFetch, API_BASE_URL } from '@/lib/http';
-import { stockApi } from '@/lib/api';
 import { getNaverInfoUrl } from '@/lib/naverStock';
 import { FeedSignal, SignalCategory, SignalFeed, ma90Distance, signalFeedPath, signalLabel, strategies } from '@/lib/signal-feed';
 import { cn } from '@/lib/utils';
@@ -78,15 +78,10 @@ export default function MarketSignals({ market }: { market: Market }) {
   const stats = summary?.stats;
   const reset = () => { setStrategy('all'); setReturnFilter('all'); setSearch(''); setDebouncedSearch(''); setDays(10); setSort('latest'); };
   const hasFilters = strategy !== 'all' || returnFilter !== 'all' || !!search || days !== 10 || sort !== 'latest';
-  async function favorite(signal: FeedSignal) {
-    try { await stockApi.addToFavorites(signal.stock_id); toast.success(`${signal.name} 관심종목 추가`); }
-    catch { toast.error('관심종목 추가에 실패했습니다.'); }
-  }
   const naver = (signal: FeedSignal) => getNaverInfoUrl(signal);
   const actions = (signal: FeedSignal) => <div className="flex items-center justify-end gap-1">
     <Button variant="ghost" size="icon" asChild className="h-8 w-8"><Link href={`/signals/${market === 'KR' ? 'kr/' : ''}${signal.stock_id}`} aria-label={`${signal.name} 분석 상세`}><Activity className="h-4 w-4"/></Link></Button>
     <Button variant="ghost" size="icon" asChild className="h-8 w-8"><a href={naver(signal)} target="_blank" rel="noopener noreferrer" aria-label={`${signal.name} 네이버 종목 페이지 (새 탭)`} title="네이버 종목 페이지 (새 탭)"><ExternalLink className="h-4 w-4"/></a></Button>
-    <Button variant="ghost" size="icon" onClick={() => void favorite(signal)} className="h-8 w-8" aria-label={`${signal.name} 관심종목 추가`}><Star className="h-4 w-4"/></Button>
   </div>;
 
   return <AppLayout market={market} fullWidth><div className="space-y-6">
@@ -131,6 +126,7 @@ export default function MarketSignals({ market }: { market: Market }) {
                   <p className="text-muted-foreground">가격 기준 {formatShortDateTime(signal.price_as_of)}</p>
                   {ma90Distance(signal.details) != null && <div>당시 MA90 대비 <Change value={ma90Distance(signal.details)}/></div>}
                   <FreshnessDetails value={signal.freshness} category={category}/>
+                  <StockTagButtons stockId={signal.stock_id} name={signal.name} />
                   <div className="flex flex-wrap gap-1 justify-between items-center"><NaverChartBadge stock={signal}/>{actions(signal)}</div>
                 </div>
               );
@@ -140,7 +136,7 @@ export default function MarketSignals({ market }: { market: Market }) {
                   <p className="truncate text-xs text-muted-foreground">{signal.symbol} · {signal.exchange || signal.market}</p>
                   <CandleChart item={signal} {...previews.get(signal.stock_id)!} marker={{date: signal.signal_date, label: '신호'}}>{details}</CandleChart>
                   <div className="@min-[225px]/pick:hidden text-center text-xs"><Change value={signal.return_percent}/></div>
-                  <div className="@min-[225px]/pick:hidden"><NaverChartBadge stock={signal} /></div>
+                  <div className="@min-[225px]/pick:hidden space-y-2"><StockTagButtons stockId={signal.stock_id} name={signal.name} /><NaverChartBadge stock={signal} /></div>
                   <div className="hidden @min-[225px]/pick:block">{details}</div>
                 </article>
               );

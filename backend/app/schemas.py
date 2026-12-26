@@ -168,6 +168,7 @@ class TagAssignmentResponse(BaseModel):
 
 class TagListResponse(BaseModel):
     tags: List['StockTag']
+    assignments: Dict[int, List[int]]
 
 # ===== User & Auth Schemas =====
 

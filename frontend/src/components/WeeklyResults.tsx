@@ -1,3 +1,4 @@
+import StockTagButtons from '@/components/StockTagButtons';
 import NaverChartBadge from './NaverChartBadge';
 import { stockApi, type WeeklyPick, type WeeklyReport } from '@/lib/api';
 import { useQuery } from '@tanstack/react-query';
@@ -124,6 +125,7 @@ export default function WeeklyResults({ items, weekEnd }: { items: WeeklyPick[];
               <span className="block text-muted-foreground @2xl:hidden mb-1">최대 낙폭</span>
               <ReturnValue value={item.performance?.max_drawdown} pending={item.performance?.drawdown_status === 'pending'} />
             </div>
+            <div className="col-span-full"><StockTagButtons stockId={item.stock_id} name={item.name} archived={item.is_archived} /></div>
           </div>
         ))}
       </div>

@@ -214,11 +214,17 @@ def paper_dashboard(db, user, market, day, now):
     for t in reversed(trades):
         profit = trade_cash(t, market) if t.closed else None
         cost = t.quantity * t.price * FX[market] * (1 + FEE)
-        history.append(dict(position_id=t.id, symbol=t.stock.symbol, bought=t.bought, price=t.price,
+        history.append(dict(position_id=t.id, stock_id=t.stock_id, symbol=t.stock.symbol, bought=t.bought, price=t.price,
                             quantity=t.quantity, partial=t.partial, partial_price=t.partial_price,
                             closed=t.closed, close_price=t.close_price, reason=t.close_reason,
                             profit=round(profit) if profit is not None else None,
                             return_pct=profit / cost * 100 if profit is not None else None))
+    # Recover stock IDs from the frozen orders, including fills recorded before tags were shown.
+    outcome = row.outcome if current else None
+    if outcome:
+        orders = plan.get('sells', []) + ([plan['buy']] if plan.get('buy') else [])
+        ids = {order['symbol']: order['id'] for order in orders}
+        outcome = dict(outcome, fills=[dict(fill, stock_id=ids.get(fill['symbol'])) for fill in outcome['fills']])
     # A reset can use the previous market close for a still-upcoming opening auction.
     first = (db.query(PaperSession.day, PaperSession.plan['reset_on'].as_string().label('reset_on'))
              .filter_by(user_id=user.id, market=market).order_by(PaperSession.day).first())
@@ -232,4 +238,4 @@ def paper_dashboard(db, user, market, day, now):
                 reason=plan.get('reason') if current else '확정 일봉과 자동 분석을 기다리고 있습니다.',
                 paper=dict(**performance(trades, market, holdings), start=start,
                            signal_day=row.day if current else None,
-                           outcome=row.outcome if current else None))
+                           outcome=outcome))

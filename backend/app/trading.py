@@ -165,6 +165,6 @@ def dashboard(db, user, market, day, now, *, trades=None):
                 cash=round(cash), budget=budget, fx=FX[market], fee=FEE, trends=trends,
                 buy=buy, watch=watch, reason=reason, missing=scan['missing'] if scan else 0, holdings=holdings,
                 month_count=sum(t.bought.replace(day=1) == target.replace(day=1) for t in trades),
-                history=[dict(position_id=t.id, symbol=t.stock.symbol, bought=t.bought, quantity=t.quantity,
+                history=[dict(position_id=t.id, stock_id=t.stock_id, symbol=t.stock.symbol, bought=t.bought, quantity=t.quantity,
                               price=t.price, partial=t.partial, partial_price=t.partial_price, closed=t.closed,
                               close_price=t.close_price) for t in reversed(trades)])

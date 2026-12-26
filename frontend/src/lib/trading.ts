@@ -20,11 +20,13 @@ export type Holding = Instrument & {
   sell: { reason: string; date: string; quantity: number } | null;
 };
 export type RecordRow = {
+  stock_id?: number;
   reason?: string | null; profit?: number | null; return_pct?: number | null;
   position_id: number; symbol: string; bought: string; price: number; quantity: number;
   partial: string | null; partial_price: number | null; closed: string | null; close_price: number | null;
 };
 export type PaperFill = {
+  stock_id?: number | null;
   symbol: string; side: '매수' | '매도'; price: number; quantity: number; reason: string;
 };
 export type PaperStats = {

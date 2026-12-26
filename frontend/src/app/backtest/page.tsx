@@ -1,4 +1,5 @@
 'use client';
+import StockTagButtons from '@/components/StockTagButtons';
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { chartTooltipStyle } from '@/components/space-dashboard/chart-theme';
@@ -53,7 +54,7 @@ export default function BacktestPage() {
     <form onSubmit={run} className="space-panel p-4 space-y-4">
       <label className="block text-sm font-medium">미국 종목 검색<Input value={search} onChange={e=>setSearch(e.target.value)} placeholder="AAPL, 애플 등 2자 이상"/></label>
       {choices.data && search.length>=2 && <div className="flex flex-wrap gap-2">{choices.data.stocks.map(stock=><Button type="button" variant="outline" key={stock.id} onClick={()=>{setSelected(stock);setSearch('');setResult(null);}}>{stock.symbol} · {stock.name}</Button>)}</div>}
-      {selected && <div className="rounded-lg bg-muted/30 p-3"><strong>{selected.symbol} · {selected.name}</strong><FreshnessDetails value={selected.freshness}/><p className="text-xs text-muted-foreground mt-2">아래 검증은 차트 원본과 분리된 KIS 수정주가를 요청합니다.</p></div>}
+      {selected && <div className="rounded-lg bg-muted/30 p-3"><strong>{selected.symbol} · {selected.name}</strong><StockTagButtons stockId={selected.id} name={selected.name} className="my-2" /><FreshnessDetails value={selected.freshness}/><p className="text-xs text-muted-foreground mt-2">아래 검증은 차트 원본과 분리된 KIS 수정주가를 요청합니다.</p></div>}
       {stockQuery.error && <p className="text-sm text-destructive">종목을 불러오지 못했습니다. 검색으로 선택해주세요.</p>}
       <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
         <label className="text-sm">전략<select className={selectClass} value={strategy} onChange={e=>setStrategy(e.target.value)}><option value="golden_cross">MA20/60 골든크로스</option><option value="ma_breakout_up">이동평균 상향 돌파</option><option value="descending_trendline_breakout">확인된 하락 추세선 돌파</option></select></label>

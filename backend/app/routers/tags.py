@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy.orm import Session
 from sqlalchemy import or_
 from typing import Optional
@@ -19,10 +19,18 @@ router = APIRouter(dependencies=[Depends(get_current_user)])
 
 
 @router.get("/api/tags", response_model=schemas.TagListResponse)
-def get_tags(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
-    """모든 태그 목록 조회"""
+def get_tags(response: Response, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    """Active tags and the signed-in user’s assigned tag IDs, keyed by stock ID."""
+    response.headers["Cache-Control"] = "private, no-store"
     tags = db.query(StockTag).filter(StockTag.is_active == True, or_(StockTag.user_token == None, StockTag.user_token == current_user.user_token)).order_by(StockTag.order).all()
-    return {"tags": tags}
+    assignments = {}
+    rows = db.query(StockTagAssignment.stock_id, StockTagAssignment.tag_id).filter(
+        StockTagAssignment.user_token == current_user.user_token,
+        StockTagAssignment.tag_id.in_([tag.id for tag in tags]),
+    )
+    for stock_id, tag_id in rows:
+        assignments.setdefault(stock_id, []).append(tag_id)
+    return {"tags": tags, "assignments": assignments}
 
 
 @router.post("/api/tags", response_model=schemas.StockTag)

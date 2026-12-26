@@ -1,5 +1,6 @@
 'use client';
 
+import StockTagButtons from '@/components/StockTagButtons';
 import { useState } from 'react';
 import { useQueries } from '@tanstack/react-query';
 import { LayoutGrid, List, ListChecks, RefreshCw, Search } from 'lucide-react';
@@ -36,6 +37,7 @@ function WatchItem({ row, preview, gallery }: { row: WatchRow; preview?: Preview
   const age = p.sessions_since_breakout ? p.sessions_since_breakout + '거래일 전' : '신규';
   const chart = <CandleChart item={item} {...(preview ?? { bars: [] })} milestones={reclaimMilestones(item)} compact={!gallery}>
     <ReclaimDetails item={item} />
+    <StockTagButtons stockId={item.id} name={item.name} />
   </CandleChart>;
   if (gallery) return <article className="space-panel @container/pick min-w-0 space-y-3 p-4">
     <div className="flex items-center justify-between text-xs">
@@ -55,6 +57,7 @@ function WatchItem({ row, preview, gallery }: { row: WatchRow; preview?: Preview
       </div>
     </div>
     <div className="flex flex-wrap justify-between gap-1 text-sm"><b>종가 {price}</b>현재 이격 {pct(item.ma90_distance)}</div>
+    <StockTagButtons stockId={item.id} name={item.name} />
   </article>;
   return <article className={columns + ' grid px-3 py-3 text-right text-sm hover:bg-muted/30 @4xl:py-2'}>
     <div className="col-span-2 min-w-0 text-left @4xl:col-span-1">
@@ -81,6 +84,7 @@ function WatchItem({ row, preview, gallery }: { row: WatchRow; preview?: Preview
       <Status row={row} /><span className="@4xl:hidden">{price}</span>
     </div>
     <div className="justify-self-end"><NaverChartBadge stock={item} /></div>
+    <StockTagButtons stockId={item.id} name={item.name} className="col-span-full" />
   </article>;
 }
 

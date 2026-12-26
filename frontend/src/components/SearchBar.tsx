@@ -2,13 +2,12 @@
 
 import { marketCap, marketName, marketMoney } from '@/lib/market';
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
-import { stockApi, Stock, Tag } from '@/lib/api';
-import { Search, X, TrendingUp, TrendingDown, Star, ThumbsDown, ShoppingCart, ThumbsUp, Eye, AlertCircle, Trash2, Loader2 } from 'lucide-react';
+import { stockApi, Stock } from '@/lib/api';
+import { Search, X, TrendingUp, TrendingDown, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { useTags } from '@/contexts/TagContext';
+import StockTagButtons from './StockTagButtons';
 import NaverChartBadge from './NaverChartBadge';
 import { getNaverChartUrl } from '@/lib/naverStock';
-import { useQueryClient } from '@tanstack/react-query';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -35,28 +34,6 @@ const getChangeColor = (changePercent?: number) => {
 };
 
 
-const getTagColorClass = (color?: string, isActive?: boolean) => {
-  if (!isActive) {
-    return 'bg-card text-foreground border-border hover:bg-muted/50';
-  }
-  return 'bg-primary text-primary-foreground border-primary hover:bg-primary/90';
-};
-
-const getTagIcon = (iconName?: string) => {
-  const iconProps = { className: "h-3.5 w-3.5" };
-  switch (iconName) {
-    case 'Star': return <Star {...iconProps} />;
-    case 'ThumbsDown': return <ThumbsDown {...iconProps} />;
-    case 'ShoppingCart': return <ShoppingCart {...iconProps} />;
-    case 'ThumbsUp': return <ThumbsUp {...iconProps} />;
-    case 'Eye': return <Eye {...iconProps} />;
-    case 'TrendingUp': return <TrendingUp {...iconProps} />;
-    case 'AlertCircle': return <AlertCircle {...iconProps} />;
-    case 'Trash2': return <Trash2 {...iconProps} />;
-    default: return null;
-  }
-};
-
 const escapeRegex = (str: string) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const SearchBar = React.memo<SearchBarProps>(({ onStockSelect, market }) => {
@@ -69,10 +46,6 @@ const SearchBar = React.memo<SearchBarProps>(({ onStockSelect, market }) => {
   const inputRef = useRef<HTMLInputElement>(null);
   const debounceTimerRef = useRef<NodeJS.Timeout | null>(null);
   const lastSearchQueryRef = useRef<string>(''); // 마지막 검색어 추적
-  const { tags: availableTags } = useTags();
-  const queryClient = useQueryClient();
-  const [togglingTags, setTogglingTags] = useState<Map<number, Set<number>>>(new Map()); // Map<stockId, Set<tagId>>
-
   const MIN_SEARCH_LENGTH = 1; // 최소 검색 글자 수
   const DEBOUNCE_DELAY = 500; // 디바운싱 시간 (ms)
 
@@ -211,76 +184,6 @@ const SearchBar = React.memo<SearchBarProps>(({ onStockSelect, market }) => {
     inputRef.current?.focus();
   }, []);
 
-  // 태그 토글 핸들러
-  const handleToggleTag = async (e: React.MouseEvent, stock: Stock, tag: Tag) => {
-    e.stopPropagation();
-
-    // Check if this tag is already being toggled for this stock
-    const stockTogglingTags = togglingTags.get(stock.id);
-    if (stockTogglingTags?.has(tag.id)) {
-      return;
-    }
-
-    const hasTag = stock.tags?.some(t => t.id === tag.id) || false;
-
-    // Add to toggling set
-    setTogglingTags(prev => {
-      const next = new Map(prev);
-      const stockTags = next.get(stock.id) || new Set();
-      stockTags.add(tag.id);
-      next.set(stock.id, stockTags);
-      return next;
-    });
-
-    try {
-      if (hasTag) {
-        await stockApi.removeTagFromStock(stock.id, tag.id);
-        // Update local state
-        setSearchResults(prev =>
-          prev.map(s =>
-            s.id === stock.id
-              ? { ...s, tags: s.tags?.filter(t => t.id !== tag.id) || [] }
-              : s
-          )
-        );
-        queryClient.invalidateQueries({ queryKey: ['stocks'] });
-        toast.success(`${tag.display_name} 태그 제거 완료!`);
-      } else {
-        await stockApi.addTagToStock(stock.id, tag.id);
-        // Update local state
-        setSearchResults(prev =>
-          prev.map(s =>
-            s.id === stock.id
-              ? { ...s, tags: [...(s.tags || []), tag] }
-              : s
-          )
-        );
-        queryClient.invalidateQueries({ queryKey: ['stocks'] });
-        toast.success(`${tag.display_name} 태그 추가 완료!`);
-      }
-    } catch (error) {
-      console.error(`Error toggling tag ${tag.name} for ${stock.symbol}:`, error);
-      toast.error(`${tag.display_name} 태그 ${hasTag ? '제거' : '추가'} 실패`, {
-        description: '요청 중 오류가 발생했습니다.'
-      });
-    } finally {
-      // Remove from toggling set
-      setTogglingTags(prev => {
-        const next = new Map(prev);
-        const stockTags = next.get(stock.id);
-        if (stockTags) {
-          stockTags.delete(tag.id);
-          if (stockTags.size === 0) {
-            next.delete(stock.id);
-          } else {
-            next.set(stock.id, stockTags);
-          }
-        }
-        return next;
-      });
-    }
-  };
-
   // 네이버 차트 열기
   const handleOpenChart = useCallback((e: React.MouseEvent, stock: Stock) => {
     e.stopPropagation();
@@ -347,7 +250,6 @@ const SearchBar = React.memo<SearchBarProps>(({ onStockSelect, market }) => {
       {showResults && searchResults.length > 0 && (
         <Card className="absolute z-50 w-full mt-2 shadow-lg max-h-[600px] overflow-y-auto">
           {searchResults.map((stock, index) => {
-            const stockTogglingTags = togglingTags.get(stock.id) || new Set();
             return (
               <div
                 key={stock.id}
@@ -389,31 +291,7 @@ const SearchBar = React.memo<SearchBarProps>(({ onStockSelect, market }) => {
                       )}
                     </div>
 
-                    {/* 태그 버튼 */}
-                    {availableTags.length > 0 && (
-                      <div className="flex gap-1.5 mt-2 overflow-x-auto pb-1 scrollbar-thin scrollbar-thumb-muted scrollbar-track-transparent">
-                        {availableTags.map((tag) => {
-                          const hasTag = stock.tags?.some(t => t.id === tag.id) || false;
-                          const isToggling = stockTogglingTags.has(tag.id);
-                          return (
-                            <button
-                              key={tag.id}
-                              onClick={(e) => handleToggleTag(e, stock, tag)}
-                              disabled={isToggling}
-                              className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs font-semibold border transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap flex-shrink-0 ${getTagColorClass(tag.color, hasTag)}`}
-                              title={hasTag ? `${tag.display_name} 제거` : `${tag.display_name} 추가`}
-                            >
-                              {isToggling ? (
-                                <div className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent"></div>
-                              ) : (
-                                getTagIcon(tag.icon)
-                              )}
-                              <span>{tag.display_name}</span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    )}
+                    <StockTagButtons stockId={stock.id} name={stock.name} className="mt-2" />
                   </div>
 
                   {/* 가격 정보 */}

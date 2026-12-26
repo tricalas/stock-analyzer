@@ -235,6 +235,8 @@ export interface WeeklyRecommendationResponse {
   total: number;
 }
 
+export type StockTags = { tags: Tag[]; assignments: Record<number, number[]> };
+
 export interface Tag {
   id: number;
   name: string;
@@ -422,7 +424,7 @@ export const stockApi = {
   },
 
   // 태그 관련 API
-  getTags: async (): Promise<{ tags: Tag[] }> => {
+  getTags: async (): Promise<StockTags> => {
     const response = await api.get('/api/tags');
     return response.data;
   },

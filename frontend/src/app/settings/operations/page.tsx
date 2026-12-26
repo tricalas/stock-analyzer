@@ -1,4 +1,5 @@
 'use client';
+import StockTagButtons from '@/components/StockTagButtons';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Activity, AlertTriangle, CheckCircle2, RefreshCw, Play, Pencil, X } from 'lucide-react';
@@ -106,6 +107,7 @@ export default function OperationsPage() {
         <div className="flex flex-wrap justify-between gap-3"><div><strong>{stock.symbol}</strong><span className="ml-2 text-sm text-muted-foreground">{stock.name}</span><p className="text-sm mt-1">{stock.status==='reviewed'?'검토 완료·수집 중단':stock.status==='resolved'?'수집 복구 완료':'복구 필요'} · {reasons[stock.reason] || stock.reason} · 시도 {stock.attempts}회</p></div>
           <div className="flex gap-2"><Button size="sm" variant="outline" disabled={busy || running} onClick={() => {setEdit(stock);setSymbol(stock.provider_symbol || '');setExchange(stock.provider_exchange || '');setNotes(stock.notes || '');setPaused(stock.status==='reviewed');setReviewReason(['listing_ended','ticker_changed','trading_halted','provider_unsupported'].includes(stock.reason)?stock.reason:'listing_ended');setPreserve(false);}}><Pencil className="h-3 w-3 mr-1"/>코드·검토</Button>
             <Button size="sm" disabled={busy || marketRunning(stock.market) || stock.status!=='open'} onClick={() => action('/runs', {market:stock.market,scope:'retry',stock_ids:[stock.stock_id]})}>재시도</Button></div></div>
+        <StockTagButtons stockId={stock.stock_id} name={stock.name} />
         <p className="text-xs text-muted-foreground break-words">{stock.message}</p>
         {stock.provider_symbol && <p className="text-xs">공급사 코드: {stock.provider_symbol} · {stock.provider_exchange || stock.exchange}</p>}
         {stock.notes && <p className="text-sm">메모: {stock.notes}</p>}

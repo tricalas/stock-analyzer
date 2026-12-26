@@ -270,6 +270,7 @@ def get_signal_dashboard(
         if stock:
             recent_signals_data.append({
                 "id": signal.id,
+                "stock_id": stock.id,
                 "symbol": stock.symbol,
                 "freshness": stock.freshness,
                 "name": stock.name,

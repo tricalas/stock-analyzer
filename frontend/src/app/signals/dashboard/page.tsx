@@ -1,5 +1,6 @@
 'use client';
 
+import StockTagButtons from '@/components/StockTagButtons';
 import { useState } from 'react';
 import { marketName, type Market } from '@/lib/market';
 import { apiFetch, API_BASE_URL } from '@/lib/http';
@@ -42,6 +43,7 @@ interface DashboardResponse {
   negative_count: number;
   avg_return: number;
   recent_signals: Array<{
+    stock_id: number;
     id: number;
     symbol: string;
     name: string;
@@ -340,7 +342,7 @@ export default function SignalDashboardPage() {
                     {data.recent_signals.map((signal) => (
                       <div
                         key={signal.id}
-                        className="flex items-center justify-between py-2 border-b last:border-0"
+                        className="flex flex-wrap gap-2 items-center justify-between py-2 border-b last:border-0"
                       >
                         <div className="flex items-center gap-3">
                           <div
@@ -382,6 +384,7 @@ export default function SignalDashboardPage() {
                             </span>
                           )}
                         </div>
+                        <StockTagButtons stockId={signal.stock_id} name={signal.name} className="w-full" />
                       </div>
                     ))}
                   </div>

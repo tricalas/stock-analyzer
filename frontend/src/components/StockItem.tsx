@@ -6,12 +6,12 @@ import type { Preview } from '@/hooks/useChartPreviews';
 import FreshnessDetails from './FreshnessDetails';
 import Link from 'next/link';
 import React, { useState, useEffect } from 'react';
-import { Stock, stockApi, Tag } from '@/lib/api';
-import { ArrowUpIcon, ArrowDownIcon, TrendingUp, TrendingDown, Trash2, Star, ThumbsDown, ShoppingCart, ThumbsUp, Eye, AlertCircle, RefreshCw, ChevronRight } from 'lucide-react';
+import { Stock, stockApi } from '@/lib/api';
+import { ArrowUpIcon, ArrowDownIcon, TrendingUp, TrendingDown, Trash2, RefreshCw, ChevronRight } from 'lucide-react';
 import NaverChartBadge from './NaverChartBadge';
 import { getNaverInfoUrl } from '@/lib/naverStock';
 import { toast } from 'sonner';
-import { useTags } from '@/contexts/TagContext';
+import StockTagButtons from './StockTagButtons';
 import { useAuth } from '@/contexts/AuthContext';
 import { useQueryClient, useQuery } from '@tanstack/react-query';
 import { useTimezone } from '@/hooks/useTimezone';
@@ -37,21 +37,6 @@ const getTextColor = (percent: number) => {
   if (percent > 0) return 'text-green-600 dark:text-green-400';
   if (percent < 0) return 'text-red-600 dark:text-red-400';
   return 'text-muted-foreground';
-};
-
-const TAG_ICON_PROPS = { className: "h-3 w-3" };
-const getTagIcon = (iconName?: string) => {
-  switch (iconName) {
-    case 'Star': return <Star {...TAG_ICON_PROPS} />;
-    case 'ThumbsDown': return <ThumbsDown {...TAG_ICON_PROPS} />;
-    case 'ShoppingCart': return <ShoppingCart {...TAG_ICON_PROPS} />;
-    case 'ThumbsUp': return <ThumbsUp {...TAG_ICON_PROPS} />;
-    case 'Eye': return <Eye {...TAG_ICON_PROPS} />;
-    case 'TrendingUp': return <TrendingUp {...TAG_ICON_PROPS} />;
-    case 'AlertCircle': return <AlertCircle {...TAG_ICON_PROPS} />;
-    case 'Trash2': return <Trash2 {...TAG_ICON_PROPS} />;
-    default: return null;
-  }
 };
 
 interface StockItemProps {
@@ -110,10 +95,6 @@ const StockItem = React.memo<StockItemProps>(({
   });
   const needsPriceRecovery = stock.market === 'US' && stock.history_precision_version === 0;
   const [recordsCount, setRecordsCount] = useState(stock.history_records_count || 0);
-  const { tags: availableTags } = useTags();
-  const [stockTags, setStockTags] = useState<Tag[]>(stock.tags || []);
-  const [togglingTags, setTogglingTags] = useState<Set<number>>(new Set());
-  const [showTags, setShowTags] = useState(false);
   const queryClient = useQueryClient();
 
   useEffect(() => {
@@ -130,10 +111,6 @@ const StockItem = React.memo<StockItemProps>(({
     retry: false,
   });
 
-  useEffect(() => {
-    setStockTags(stock.tags || []);
-  }, [stock.tags]);
-
   const handleDeleteStock = async () => {
     setIsDeleting(true);
     try {
@@ -144,36 +121,6 @@ const StockItem = React.memo<StockItemProps>(({
       toast.error(`삭제 실패`);
     } finally {
       setIsDeleting(false);
-    }
-  };
-
-  const handleToggleTag = async (e: React.MouseEvent, tag: Tag) => {
-    e.stopPropagation();
-    if (togglingTags.has(tag.id)) return;
-
-    const hasTag = stockTags.some(t => t.id === tag.id);
-    setTogglingTags(prev => new Set(prev).add(tag.id));
-
-    try {
-      if (hasTag) {
-        await stockApi.removeTagFromStock(stock.id, tag.id);
-        setStockTags(prev => prev.filter(t => t.id !== tag.id));
-        queryClient.invalidateQueries({ queryKey: ['stocks'] });
-        toast.success(`${tag.display_name} 제거`);
-      } else {
-        await stockApi.addTagToStock(stock.id, tag.id);
-        setStockTags(prev => [...prev, tag]);
-        queryClient.invalidateQueries({ queryKey: ['stocks'] });
-        toast.success(`${tag.display_name} 추가`);
-      }
-    } catch (error) {
-      toast.error(`태그 변경 실패`);
-    } finally {
-      setTogglingTags(prev => {
-        const next = new Set(prev);
-        next.delete(tag.id);
-        return next;
-      });
     }
   };
 
@@ -225,31 +172,7 @@ const StockItem = React.memo<StockItemProps>(({
         )}
       </button>}
 
-      {/* Tag Buttons */}
-      {availableTags.map((tag) => {
-        const hasTag = stockTags.some(t => t.id === tag.id);
-        const isToggling = togglingTags.has(tag.id);
-        return (
-          <button
-            key={tag.id}
-            onClick={(e) => handleToggleTag(e, tag)}
-            disabled={isToggling || archived}
-            className={cn(
-              "shrink-0 flex items-center gap-1 text-xs px-2 py-1 rounded-full border transition-colors",
-              hasTag
-                ? "border-primary bg-primary text-primary-foreground"
-                : "border-border text-muted-foreground hover:text-foreground"
-            )}
-          >
-            {isToggling ? (
-              <RefreshCw className="h-3 w-3 animate-spin" />
-            ) : (
-              getTagIcon(tag.icon)
-            )}
-            {tag.display_name}
-          </button>
-        );
-      })}
+      <StockTagButtons stockId={stock.id} name={stock.name} archived={archived} />
     </>
   );
 
@@ -302,6 +225,7 @@ const StockItem = React.memo<StockItemProps>(({
           {isSnapshot && <p>{maPeriod}일 {formatPercent(maDistance ?? undefined)}</p>}
         </div>
         {!archived && <div className="@min-[225px]/pick:hidden"><NaverChartBadge stock={stock} /></div>}
+        <div className="@min-[225px]/pick:hidden"><StockTagButtons stockId={stock.id} name={stock.name} archived={archived} /></div>
         <div className="hidden @min-[225px]/pick:block">{summary}</div>
       </article>
     );
@@ -309,8 +233,6 @@ const StockItem = React.memo<StockItemProps>(({
 
   // Mobile List View - Clean & Flat
   if (viewMode === 'card') {
-    const activeTags = stockTags.filter(t => availableTags.some(at => at.id === t.id));
-
     return (
       <div className="active:bg-muted/50 transition-colors">
         {/* Main Row */}
@@ -322,16 +244,6 @@ const StockItem = React.memo<StockItemProps>(({
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 mb-0.5">
               <span className="font-semibold text-[15px] truncate">{stock.name}</span>
-              {activeTags.length > 0 && (
-                <div className="flex gap-1">
-                  {activeTags.slice(0, 2).map(tag => (
-                    <span
-                      key={tag.id}
-                      className="w-1.5 h-1.5 rounded-full bg-purple-500"
-                    />
-                  ))}
-                </div>
-              )}
             </div>
             <div className="flex items-center gap-2 text-xs text-muted-foreground">
               <span>{stock.symbol}</span>
@@ -374,7 +286,7 @@ const StockItem = React.memo<StockItemProps>(({
         </div>
 
         <div className="px-4 pb-2">{isSnapshot ? snapshotDetails : <FreshnessDetails value={stock.freshness}/>}{!isSnapshot && stock.market==='US' && <Link href={`/backtest?stock_id=${stock.id}`} className="text-xs underline text-muted-foreground">이 종목 백테스트</Link>}</div>
-        <div className="flex items-center gap-1 px-4 pb-3 overflow-x-auto scrollbar-none">
+        <div className="flex flex-wrap items-center gap-1.5 px-4 pb-3">
           {!archived && <NaverChartBadge stock={stock} />}
           {quickActions}
         </div>
@@ -475,28 +387,7 @@ const StockItem = React.memo<StockItemProps>(({
       </td>
 
       <td className="px-4 py-3">
-        <div className="flex flex-wrap gap-1 justify-center">
-          {availableTags.map((tag) => {
-            const hasTag = stockTags.some(t => t.id === tag.id);
-            const isToggling = togglingTags.has(tag.id);
-            return (
-              <button
-                key={tag.id}
-                onClick={(e) => handleToggleTag(e, tag)}
-                disabled={isToggling || archived}
-                className={cn(
-                  "inline-flex items-center gap-1 text-xs px-2 py-1 rounded-full border transition-colors",
-                  hasTag
-                    ? "border-primary bg-primary text-primary-foreground"
-                    : "border-border text-muted-foreground hover:text-foreground hover:border-foreground/50"
-                )}
-              >
-                {isToggling ? <RefreshCw className="h-3 w-3 animate-spin" /> : getTagIcon(tag.icon)}
-                {tag.display_name}
-              </button>
-            );
-          })}
-        </div>
+        <StockTagButtons stockId={stock.id} name={stock.name} archived={archived} />
       </td>
 
       <td className="px-2 py-3 text-center">

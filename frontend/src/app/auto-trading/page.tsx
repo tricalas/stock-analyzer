@@ -1,5 +1,6 @@
 'use client';
 
+import StockTagButtons from '@/components/StockTagButtons';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowDownRight, ArrowUpRight, Bot, CalendarDays, ListChecks, Plus, RefreshCw } from 'lucide-react';
@@ -46,6 +47,7 @@ function FillSummary({ fill, market }: { fill: PaperFill; market: Market }) {
       <span className="text-xs text-emerald-700 dark:text-emerald-400">모의 {fill.side} 완료</span></div>
     <p>{fill.quantity}주 × {marketMoney(fill.price, market)}</p>
     <p className="text-xs text-muted-foreground">{fill.reason}</p>
+    {fill.stock_id && <StockTagButtons stockId={fill.stock_id} name={fill.symbol} />}
   </div>;
 }
 
@@ -75,7 +77,10 @@ function Position({ row, preview, onSell, wait, automatic }: {
       <span>{row.bought} 매수 · {row.age}거래일째</span>
       <strong>{row.quantity}주 {row.partial && '· 절반 익절 완료'}</strong>
     </div>
-    {preview && <CandleChart item={row} {...preview} marker={{ date: row.bought, label: '매수' }} />}
+    {preview && <CandleChart item={row} {...preview} marker={{ date: row.bought, label: '매수' }}>
+      <StockTagButtons stockId={row.id} name={row.name} />
+    </CandleChart>}
+    <StockTagButtons stockId={row.id} name={row.name} />
     <div className="flex flex-wrap justify-between gap-2">
       <span>매수가 {marketMoney(row.price, row.market)}</span>
       {row.close && gain !== null && <strong className={gain >= 0 ? 'text-rose-600 dark:text-rose-400' : 'text-blue-600 dark:text-blue-400'}>
@@ -165,6 +170,7 @@ function Board({ account: a, act }: { account: Account; act: (action: Action) =>
         {paper ? <div className="text-right">
           {row.profit != null && row.return_pct != null ? <><b>{marketMoney(row.profit, 'KR')} · {pct(row.return_pct)}</b><p className="text-xs text-muted-foreground">{row.reason}</p></> : '보유 중'}
         </div> : <Button variant="outline" size="sm" onClick={() => act({ type: 'undo', item: row })}>최근 기록 취소</Button>}
+        {row.stock_id && <StockTagButtons stockId={row.stock_id} name={row.symbol} className="w-full" />}
       </div>)}
     </details>
     {!paper && !!watch.length && <details className="space-panel p-4 text-sm" onToggle={e => setShowWatch(e.currentTarget.open)}>

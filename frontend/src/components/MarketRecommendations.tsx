@@ -1,5 +1,6 @@
 'use client';
 
+import StockTagButtons from '@/components/StockTagButtons';
 import { marketName, marketMoney, type Market } from '@/lib/market';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
@@ -52,6 +53,7 @@ function PickDetails({ item }: { item: WeeklyPick }) {
           <span>20일 일변동성 {item.daily_volatility.toFixed(2)}%</span>
         </div>
       </details>
+      <StockTagButtons stockId={item.stock_id} name={item.name} archived={item.is_archived} />
       <div className="flex flex-wrap justify-between items-center gap-3">
         <NaverChartBadge stock={item} />
         {!item.is_archived && <Link href={`/signals/${item.market === 'KR' ? 'kr/' : ''}${item.stock_id}`} className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">상세 분석<ArrowUpRight className="size-3.5" /></Link>}
@@ -87,7 +89,7 @@ function Pick({ item }: { item: WeeklyPick }) {
         <span className="block text-emerald-700 dark:text-emerald-400">{item.pattern.breakout_date.slice(5).replace('-', '/')} 돌파</span>
         <span>{percent(item.ma90_distance)}</span>
       </div>
-      <div className="@min-[225px]/pick:hidden"><NaverChartBadge stock={item} /></div>
+      <div className="@min-[225px]/pick:hidden space-y-2"><StockTagButtons stockId={item.stock_id} name={item.name} archived={item.is_archived} /><NaverChartBadge stock={item} /></div>
       <div className="hidden @min-[225px]/pick:block space-y-3"><PickDetails item={item} /></div>
     </article>
   );

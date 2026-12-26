@@ -211,6 +211,21 @@ class Regressions(unittest.TestCase):
         self.assertEqual(self.client.delete(path+'/favorite',headers=self.headers(self.user)).status_code,200)
         self.assertEqual(self.client.get('/api/favorites',headers=self.headers(self.user)).json()['total'],0)
 
+    def test_card_tag_assignments_are_private_and_follow_toggles(self):
+        url = '/api/tags'
+        self.assertEqual(self.client.get(url).status_code, 401)
+        response = self.client.get(url, headers=self.headers(self.user))
+        self.assertIn('no-store', response.headers['cache-control'])
+        tag = next(t for t in response.json()['tags'] if t['name'] == 'recommended')
+        path = f"/api/stocks/{self.stock.id}/tags/{tag['id']}"
+        def assignments(user):
+            return self.client.get(url, headers=self.headers(user)).json()['assignments']
+        self.assertEqual(self.client.post(path, headers=self.headers(self.user)).status_code, 200)
+        self.assertEqual(assignments(self.user), {str(self.stock.id): [tag['id']]})
+        self.assertEqual(assignments(self.other), {})
+        self.assertEqual(self.client.delete(path, headers=self.headers(self.user)).status_code, 200)
+        self.assertEqual(assignments(self.user), {})
+
     def test_private_tags_are_not_visible_or_assignable(self):
         tag=StockTag(name='private',display_name='Private',user_token=self.other.user_token)
         self.db.add(tag);self.db.commit()

@@ -1,5 +1,6 @@
 'use client';
 
+import StockTagButtons from '@/components/StockTagButtons';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table';
 
 import { apiFetch, API_BASE_URL } from '@/lib/http';
@@ -250,6 +251,7 @@ export default function NoHistoryStocksPage() {
                   <TableRow key={stock.id} className="hover:bg-muted/30 transition-colors">
                     <TableCell className="px-4 py-3">
                       <span className="font-medium text-foreground">{stock.name}</span>
+                      <StockTagButtons stockId={stock.id} name={stock.name} className="mt-2 whitespace-normal" />
                     </TableCell>
                     <TableCell className="px-4 py-3 text-sm text-muted-foreground font-mono">
                       {stock.symbol}
