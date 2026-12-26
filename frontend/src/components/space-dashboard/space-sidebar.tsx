@@ -10,7 +10,7 @@ import ThemeToggle from "@/components/ThemeToggle"
 import { interests } from "./interests"
 import {
   Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupLabel, SidebarHeader,
-  SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarTrigger, useSidebar,
+  SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar,
 } from "@/components/ui/sidebar"
 
 export type MenuLink = { title: string; href: string; icon: LucideIcon; badge?: number }
@@ -45,7 +45,7 @@ export function SpaceSidebar({ adminLinks = [], tagLinks = [] }: { adminLinks?: 
   const pathname = usePathname()
   const { user, isAuthenticated, loading, logout } = useAuth()
   const onHome = pathname === "/"
-  const { isMobile, open, setOpen, openMobile, setOpenMobile } = useSidebar()
+  const { isMobile, setOpen, openMobile, setOpenMobile } = useSidebar()
   const [panel, setPanel] = useState(onHome ? "home" :
     pathname === "/profile" || pathname.startsWith("/settings") ? "account" :
     (interests.find(item => item.href === pathname)?.href ?? interests[0].href))
@@ -58,16 +58,6 @@ export function SpaceSidebar({ adminLinks = [], tagLinks = [] }: { adminLinks?: 
     else setOpen(true)
   }
 
-  const expanded = isMobile ? openMobile : open
-  const toggleLabel = expanded ? "사이드바 접기" : "사이드바 펼치기"
-  const floatingToggle = (
-    <SidebarTrigger
-      aria-expanded={expanded}
-      aria-label={toggleLabel}
-      title={toggleLabel}
-      className="absolute top-3 right-0 z-10 size-7 translate-x-1/2 rounded-full border border-sidebar-border bg-sidebar text-sidebar-foreground shadow-sm hover:bg-sidebar-accent dark:hover:bg-sidebar-accent"
-    />
-  )
   const railButton = "size-10 shrink-0 justify-center rounded-lg p-0 group-data-[collapsible=icon]:size-10! group-data-[collapsible=icon]:p-0! [&>svg]:size-5"
   const rail = (
     <Sidebar collapsible="none" role="navigation" aria-label="공간 탐색" className="w-14 shrink-0 items-center border-r border-sidebar-border py-2">
@@ -106,7 +96,6 @@ export function SpaceSidebar({ adminLinks = [], tagLinks = [] }: { adminLinks?: 
         {!openMobile && (
           <div className="fixed inset-y-0 left-0 z-20 h-dvh">
             {rail}
-            {floatingToggle}
           </div>
         )}
       </div>
@@ -116,7 +105,7 @@ export function SpaceSidebar({ adminLinks = [], tagLinks = [] }: { adminLinks?: 
 
           <Sidebar collapsible="none" role="navigation" aria-label={panel === "account" ? "계정 메뉴" : `${title} 메뉴`}
             className="min-w-0 flex-1 group-data-[collapsible=icon]:hidden">
-            <SidebarHeader className="h-[3.25rem] shrink-0 justify-center pr-6 pl-4">
+            <SidebarHeader className="h-[3.25rem] shrink-0 justify-center px-4">
               <h2 className="truncate text-base font-semibold">{title}</h2>
             </SidebarHeader>
             <SidebarContent>
@@ -154,7 +143,6 @@ export function SpaceSidebar({ adminLinks = [], tagLinks = [] }: { adminLinks?: 
             </SidebarFooter>}
           </Sidebar>
         </div>
-        {floatingToggle}
       </Sidebar>
     </>
   )
