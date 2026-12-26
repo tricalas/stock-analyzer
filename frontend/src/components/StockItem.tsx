@@ -5,7 +5,7 @@ import CandleChart from './CandleChart';
 import type { Preview } from '@/hooks/useChartPreviews';
 import FreshnessDetails from './FreshnessDetails';
 import Link from 'next/link';
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Stock, stockApi } from '@/lib/api';
 import { ArrowUpIcon, ArrowDownIcon, TrendingUp, TrendingDown, Trash2, RefreshCw, ChevronRight } from 'lucide-react';
 import NaverChartBadge from './NaverChartBadge';
@@ -87,21 +87,8 @@ const StockItem = React.memo<StockItemProps>(({
   const { user } = useAuth();
   const [isDeleting, setIsDeleting] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
-  const [syncStatus, setSyncStatus] = useState<'none' | 'partial' | 'synced'>(() => {
-    const count = stock.history_records_count || 0;
-    if (count === 0) return 'none';
-    if (count < 90 || (stock.market === 'US' && stock.history_precision_version !== 1)) return 'partial';
-    return 'synced';
-  });
   const needsPriceRecovery = stock.market === 'US' && stock.history_precision_version === 0;
-  const [recordsCount, setRecordsCount] = useState(stock.history_records_count || 0);
   const queryClient = useQueryClient();
-
-  useEffect(() => {
-    const count = stock.history_records_count || 0;
-    setRecordsCount(count);
-    setSyncStatus(count === 0 ? 'none' : count < 90 || (stock.market === 'US' && stock.history_precision_version !== 1) ? 'partial' : 'synced');
-  }, [stock.history_records_count, stock.history_precision_version, stock.market]);
 
   const { data: signalData } = useQuery({
     queryKey: ['stock-signals', stock.id],
@@ -129,10 +116,6 @@ const StockItem = React.memo<StockItemProps>(({
     setIsSyncing(true);
     try {
       const result = await stockApi.syncStockHistory(stock.id, 180);
-      setRecordsCount(result.records_count);
-      if (result.records_count >= 90) setSyncStatus('synced');
-      else if (result.records_count > 0) setSyncStatus('partial');
-
       if (result.mode === 'skip') {
         toast.info(`이미 최신 상태`);
       } else {
@@ -151,30 +134,7 @@ const StockItem = React.memo<StockItemProps>(({
   const changePercent = stock.change_percent ?? stock.latest_change_percent ?? 0;
   const changeAmount = stock.change_amount || stock.latest_change || 0;
 
-  const quickActions = (
-    <>
-      {/* Sync Button */}
-      {!isSnapshot && <button
-        onClick={handleSyncHistory}
-        disabled={isSyncing || !user?.is_admin}
-        title={needsPriceRecovery ? '과거 가격을 다시 받아야 분석할 수 있습니다.' : '과거 가격 동기화'}
-        className={cn(
-          "shrink-0 flex items-center gap-1 text-xs px-2 py-1 rounded-full border transition-colors",
-          syncStatus === 'synced' && "border-green-500/30 text-green-600 dark:text-green-400",
-          syncStatus === 'partial' && "border-yellow-500/30 text-yellow-600 dark:text-yellow-400",
-          syncStatus === 'none' && "border-red-500/30 text-red-600 dark:text-red-400"
-        )}
-      >
-        {isSyncing ? (
-          <RefreshCw className="h-3 w-3 animate-spin" />
-        ) : (
-          <span>{needsPriceRecovery ? '⚠ 가격 재수집 필요' : `${syncStatus === 'synced' ? '✓' : syncStatus === 'partial' ? '⚠' : '○'} ${recordsCount}일`}</span>
-        )}
-      </button>}
-
-      <StockTagButtons stockId={stock.id} name={stock.name} archived={archived} />
-    </>
-  );
+  const tagButtons = <StockTagButtons stockId={stock.id} name={stock.name} archived={archived} />;
 
   if (viewMode === 'gallery' && preview) {
     const last = preview.bars.at(-1);
@@ -192,7 +152,7 @@ const StockItem = React.memo<StockItemProps>(({
           <div><p className="text-xs text-muted-foreground">시총</p>{marketCap(stock.market_cap, stock.market)}</div>
         </div>
         {isSnapshot ? snapshotDetails : <FreshnessDetails value={stock.freshness} />}
-        <div className="flex flex-wrap gap-1.5 border-t pt-3">{quickActions}</div>
+        <div className="flex flex-wrap gap-1.5 border-t pt-3">{tagButtons}</div>
         {!archived && <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
           <NaverChartBadge stock={stock} />
           <div className="flex flex-wrap gap-3 text-muted-foreground">
@@ -225,7 +185,7 @@ const StockItem = React.memo<StockItemProps>(({
           {isSnapshot && <p>{maPeriod}일 {formatPercent(maDistance ?? undefined)}</p>}
         </div>
         {!archived && <div className="@min-[225px]/pick:hidden"><NaverChartBadge stock={stock} /></div>}
-        <div className="@min-[225px]/pick:hidden"><StockTagButtons stockId={stock.id} name={stock.name} archived={archived} /></div>
+        <div className="@min-[225px]/pick:hidden">{tagButtons}</div>
         <div className="hidden @min-[225px]/pick:block">{summary}</div>
       </article>
     );
@@ -288,7 +248,7 @@ const StockItem = React.memo<StockItemProps>(({
         <div className="px-4 pb-2">{isSnapshot ? snapshotDetails : <FreshnessDetails value={stock.freshness}/>}{!isSnapshot && stock.market==='US' && <Link href={`/backtest?stock_id=${stock.id}`} className="text-xs underline text-muted-foreground">이 종목 백테스트</Link>}</div>
         <div className="flex flex-wrap items-center gap-1.5 px-4 pb-3">
           {!archived && <NaverChartBadge stock={stock} />}
-          {quickActions}
+          {tagButtons}
         </div>
       </div>
     );
@@ -330,24 +290,16 @@ const StockItem = React.memo<StockItemProps>(({
           </div>
           <div className="flex items-center gap-2 text-xs text-muted-foreground mt-1">
             <span>{stock.symbol}</span>
-            {!isSnapshot && <Button
+            {!isSnapshot && user?.is_admin && <Button
               variant="ghost"
               size="sm"
               onClick={handleSyncHistory}
-              disabled={isSyncing || !user?.is_admin}
+              disabled={isSyncing}
+              aria-label="과거 가격 동기화"
               title={needsPriceRecovery ? '과거 가격을 다시 받아야 분석할 수 있습니다.' : '과거 가격 동기화'}
-              className={cn(
-                "h-5 px-1.5 text-[10px]",
-                syncStatus === 'synced' && "text-green-600",
-                syncStatus === 'partial' && "text-yellow-600",
-                syncStatus === 'none' && "text-red-600"
-              )}
+              className="size-6"
             >
-              {isSyncing ? (
-                <RefreshCw className="h-3 w-3 animate-spin" />
-              ) : (
-                <span>{needsPriceRecovery ? '⚠ 가격 재수집 필요' : `${syncStatus === 'synced' ? '✓' : syncStatus === 'partial' ? '⚠' : '○'} ${recordsCount}일`}</span>
-              )}
+              <RefreshCw className={cn("size-3", isSyncing && "animate-spin")} />
             </Button>}
           </div>
         </div>
@@ -387,7 +339,7 @@ const StockItem = React.memo<StockItemProps>(({
       </td>
 
       <td className="px-4 py-3">
-        <StockTagButtons stockId={stock.id} name={stock.name} archived={archived} />
+        {tagButtons}
       </td>
 
       <td className="px-2 py-3 text-center">

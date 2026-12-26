@@ -10,8 +10,8 @@ import { cn } from '@/lib/utils';
 
 const icons: Record<string, typeof Star> = { Star, ThumbsDown, ShoppingCart, ThumbsUp, Eye, TrendingUp, AlertCircle, Trash2 };
 
-export default function StockTagButtons({ stockId, name, archived, className }: {
-  stockId: number; name: string; archived?: boolean; className?: string;
+export default function StockTagButtons({ stockId, name, archived, className, showErrorTag = false }: {
+  stockId: number; name: string; archived?: boolean; className?: string; showErrorTag?: boolean;
 }) {
   const { tags, assignments, toggleTag, loading, error, refetchTags } = useTags();
   const { user } = useAuth();
@@ -28,9 +28,10 @@ export default function StockTagButtons({ stockId, name, archived, className }: 
     e.stopPropagation();
     void refetchTags();
   }}>태그 다시 불러오기</button>;
-  if (!tags.length) return null;
+  const visibleTags = showErrorTag ? tags : tags.filter(tag => tag.name !== 'error');
+  if (!visibleTags.length) return null;
   return <div role="group" aria-label={name + ' 태그'} className={cn('flex flex-wrap items-center gap-1.5', className)}>
-    {tags.map(tag => {
+    {visibleTags.map(tag => {
       const active = !archived && selected.includes(tag.id);
       const Icon = icons[tag.icon ?? ''];
       return <button key={tag.id} type="button" disabled={archived || busy || update.isPending}
