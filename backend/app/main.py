@@ -12,7 +12,7 @@ from app.database import SessionLocal
 from app.bootstrap import seed_default_tags, reconcile_stale_tasks
 from app.cache import invalidate_cache
 from app.scheduler import stock_scheduler
-from app.routers import auth, google_login, tags, collection, maintenance, stocks, signals, tasks, admin, operations, research, ma90, ma200, recommendations, trading
+from app.routers import auth, google_login, tags, collection, maintenance, stocks, signals, tasks, admin, operations, research, ma90, ma200, golden_cross, recommendations, trading
 
 logging.basicConfig(level=logging.INFO)
 
@@ -43,6 +43,6 @@ def health():
         db.execute(text("SELECT 1"))
     return {"status": "ok", "version": "1.1.0"}
 
-for module in (auth, google_login, tags, collection, maintenance, stocks, signals, tasks, admin, operations, research, ma90, ma200, recommendations, trading):
+for module in (auth, google_login, tags, collection, maintenance, stocks, signals, tasks, admin, operations, research, ma90, ma200, golden_cross, recommendations, trading):
     app.include_router(module.router)
 app.include_router(ma90.korean_router)

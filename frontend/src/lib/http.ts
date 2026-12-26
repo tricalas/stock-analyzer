@@ -1,7 +1,7 @@
 export const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000').replace(/\/$/, '');
 
 function isMenuPath(path: string | null) {
-  return !!path && (/^\/[a-z0-9-]+$/.test(path) || /^\/(stocks|signals|recommendations|ma90)\/kr$/.test(path) || /^\/signals\/(kr\/)?\d+$/.test(path)) && path !== '/login' && path !== '/stocks';
+  return !!path && (/^\/[a-z0-9-]+$/.test(path) || /^\/(stocks|signals|recommendations|ma90|golden-cross)\/kr$/.test(path) || /^\/signals\/(kr\/)?\d+$/.test(path)) && path !== '/login' && path !== '/stocks';
 }
 
 export function loginDestination(next: string | null) {

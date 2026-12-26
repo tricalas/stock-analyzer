@@ -23,8 +23,8 @@ def chart_days(end, market, start=None):
     return screening_sessions(end, market)[-(CHART_SESSIONS + LONG_MA - 1):]
 
 
-def chart_points(prices, days, start=None):
-    """Only plot the contiguous run of confirmed exchange sessions ending at the cutoff."""
+def contiguous_bars(prices, days):
+    """Keep the contiguous run of valid exchange sessions ending at the cutoff."""
     bars = []
     for day in reversed(days):
         if day not in prices:
@@ -38,7 +38,11 @@ def chart_points(prices, days, start=None):
             break
         bars.append(bar)
     bars.reverse()
-    return visible_chart_points(bars, start)
+    return bars
+
+
+def chart_points(prices, days, start=None):
+    return visible_chart_points(contiguous_bars(prices, days), start)
 
 
 def visible_chart_points(bars, start=None):

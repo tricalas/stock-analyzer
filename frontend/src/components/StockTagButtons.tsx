@@ -5,6 +5,7 @@ import { AlertCircle, Eye, RefreshCw, ShoppingCart, Star, ThumbsDown, ThumbsUp, 
 import { toast } from 'sonner';
 import { useTags } from '@/contexts/TagContext';
 import { useAuth } from '@/contexts/AuthContext';
+import { navigationTags } from '@/lib/tag-navigation';
 import type { Tag } from '@/lib/api';
 import { cn } from '@/lib/utils';
 
@@ -28,7 +29,7 @@ export default function StockTagButtons({ stockId, name, archived, className, sh
     e.stopPropagation();
     void refetchTags();
   }}>태그 다시 불러오기</button>;
-  const visibleTags = showErrorTag ? tags : tags.filter(tag => tag.name !== 'error');
+  const visibleTags = navigationTags(showErrorTag ? tags : tags.filter(tag => tag.name !== 'error'));
   if (!visibleTags.length) return null;
   return <div role="group" aria-label={name + ' 태그'} className={cn('flex flex-wrap items-center gap-1.5', className)}>
     {visibleTags.map(tag => {
