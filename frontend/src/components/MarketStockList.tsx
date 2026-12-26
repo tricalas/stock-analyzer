@@ -7,7 +7,6 @@ import dynamic from 'next/dynamic';
 import { stockApi, Stock } from '@/lib/api';
 import StockTable from '@/components/StockTable';
 import AppLayout from '@/components/AppLayout';
-import SearchBar from '@/components/SearchBar';
 import { RefreshCw, TrendingUp, Loader2 } from 'lucide-react';
 
 // Lazy load modal component to reduce initial bundle
@@ -175,9 +174,6 @@ export default function MarketStockList({ market }: { market: Market }) {
               sortDirection={sortDirection}
               onSortChange={handleSortChange}
             />
-            <div className="flex-1 max-w-xl">
-              <SearchBar market={market} onStockSelect={handleShowChart} />
-            </div>
             <div className="flex items-center gap-3">
               {total != null && <span className="text-sm font-medium tabular-nums">{total.toLocaleString()}종목</span>}
               {lastUpdateTime && (
@@ -198,7 +194,6 @@ export default function MarketStockList({ market }: { market: Market }) {
 
           {/* Mobile */}
           <div className="lg:hidden space-y-3">
-            <SearchBar market={market} onStockSelect={handleShowChart} />
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <SortDropdown

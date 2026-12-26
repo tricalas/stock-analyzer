@@ -1,5 +1,6 @@
 'use client';
 
+import StockListFilter from '@/components/StockListFilter';
 import StockTagButtons from '@/components/StockTagButtons';
 import { marketName, marketMoney, type Market } from '@/lib/market';
 import { useEffect, useState } from 'react';
@@ -9,7 +10,6 @@ import { ArrowUpRight, CalendarDays, LayoutGrid, ChartNoAxesCombined, Star } fro
 import CandleChart from './CandleChart';
 import WeeklyResults, { WeeklyOverview } from './WeeklyResults';
 import AppLayout from '@/components/AppLayout';
-import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { stockApi, WeeklyPick } from '@/lib/api';
 import NaverChartBadge from './NaverChartBadge';
@@ -160,7 +160,7 @@ export default function MarketRecommendations({ market }: { market: Market }) {
               </select>
             </label>
             {selectedWeek && <Button variant="ghost" size="sm" onClick={() => setSelectedWeek('')}>최신 추천</Button>}
-            <Input aria-label="추천 종목 검색" placeholder="종목명 또는 티커 검색" className="w-full @xl:w-44" value={searchInput} onChange={e => setSearchInput(e.target.value)} />
+            <StockListFilter value={searchInput} onChange={setSearchInput} />
           </div>
           {report && <>
             {report.parameters?.reconstructed && (

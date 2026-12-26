@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy.orm import Session
-from sqlalchemy import or_
-from typing import Optional
+from sqlalchemy import func, or_
+from typing import Literal, Optional
 import logging
 import hashlib
 import orjson
@@ -62,7 +62,8 @@ def get_stocks_by_tag(
     skip: int = Query(0, ge=0),
     limit: int = Query(20, ge=1, le=100),
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(get_current_user),
+    market: Optional[Literal["US", "KR"]] = None,
 ):
     """특정 태그가 부여된 종목 목록 조회 (사용자별) - 최적화됨"""
 
@@ -73,6 +74,7 @@ def get_stocks_by_tag(
         "endpoint": "by-tag",
         "user": user_token,
         "tag_name": tag_name,
+        "market": market,
         "skip": skip,
         "limit": limit
     }
@@ -105,23 +107,18 @@ def get_stocks_by_tag(
         (StockTagAssignment.user_token == current_user.user_token)
     ).filter(Stock.is_active == True)
 
+    # 탭별 건수는 시장 필터와 페이지네이션을 적용하기 전에 집계한다.
+    market_counts = {"US": 0, "KR": 0}
+    market_counts.update(query.with_entities(Stock.market, func.count(Stock.id)).group_by(Stock.market).all())
+    total = market_counts[market] if market else sum(market_counts.values())
+    if market:
+        query = query.filter(Stock.market == market)
+
     # 일관된 정렬: 시가총액 내림차순
     query = query.order_by(
         Stock.market_cap.desc().nullslast(),
         Stock.id.asc()
     )
-
-    # COUNT 최적화: 첫 페이지에서만 정확한 count 계산
-    if skip == 0:
-        total = query.count()
-    else:
-        # 이전 페이지에서 캐시된 total 사용
-        count_cache_key = f"count:{hashlib.md5(orjson.dumps({**cache_key_data, 'skip': 0}, option=orjson.OPT_SORT_KEYS)).hexdigest()}"
-        cached_first_page = get_cache(count_cache_key)
-        if cached_first_page and 'total' in cached_first_page:
-            total = cached_first_page['total']
-        else:
-            total = query.count()
 
     stocks = query.offset(skip).limit(limit).all()
 
@@ -220,6 +217,7 @@ def get_stocks_by_tag(
     # 결과 생성 및 캐시에 저장
     result = {
         "total": total,
+        "market_counts": market_counts,
         "stocks": stock_list,
         "page": skip // limit + 1,
         "page_size": limit

@@ -1,338 +1,147 @@
 'use client';
 
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { Loader2, Search, X } from 'lucide-react';
+import { useAuth } from '@/contexts/AuthContext';
+import { stockApi, type Stock } from '@/lib/api';
 import { marketCap, marketName, marketMoney } from '@/lib/market';
-import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
-import { stockApi, Stock } from '@/lib/api';
-import { Search, X, TrendingUp, TrendingDown, Loader2 } from 'lucide-react';
-import { toast } from 'sonner';
-import StockTagButtons from './StockTagButtons';
-import NaverChartBadge from './NaverChartBadge';
 import { getNaverChartUrl } from '@/lib/naverStock';
 import { Input } from '@/components/ui/input';
-import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { cn } from '@/lib/utils';
+import StockTagButtons from './StockTagButtons';
+import NaverChartBadge from './NaverChartBadge';
 
-interface SearchBarProps {
-  market?: 'US' | 'KR';
-  onStockSelect?: (stock: Stock) => void;
+function highlight(text: string, query: string) {
+  const start = text.toLowerCase().indexOf(query.toLowerCase());
+  if (start < 0) return text;
+  const end = start + query.length;
+  return <>{text.slice(0, start)}<mark className="rounded-sm bg-amber-300/40 text-inherit">{text.slice(start, end)}</mark>{text.slice(end)}</>;
 }
 
-// Helper functions moved outside component (never recreated)
-const formatChange = (changePercent?: number) => {
-  if (!changePercent) return '';
-  const sign = changePercent > 0 ? '+' : '';
-  return `${sign}${changePercent.toFixed(2)}%`;
-};
+function SearchResult({ stock, query, onSelect }: { stock: Stock; query: string; onSelect: () => void }) {
+  const change = stock.change_percent;
+  const freshness = stock.freshness;
+  return (
+    <li className="space-y-2 px-3 py-3 focus-within:bg-muted/60 hover:bg-muted/40 sm:px-4">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="rounded-md bg-secondary px-1.5 py-0.5 text-xs font-medium text-secondary-foreground">{marketName(stock.market)}</span>
+            <a href={getNaverChartUrl(stock)} target="_blank" rel="noopener noreferrer" onClick={onSelect}
+              data-stock-link className="max-w-full truncate font-semibold hover:underline focus-visible:underline">
+              {highlight(stock.name, query)}
+            </a>
+            <span className="font-mono text-sm text-muted-foreground">{highlight(stock.symbol, query)}</span>
+          </div>
+          <div className="mt-1 flex flex-wrap gap-x-2 text-xs text-muted-foreground">
+            <span>{stock.exchange}</span>
+            {stock.market_cap != null && <span>시총 {marketCap(stock.market_cap, stock.market)}</span>}
+            {freshness && (!freshness.automatic_collection || freshness.history_status !== 'current') && (
+              <span className="text-amber-600 dark:text-amber-400">
+                {!freshness.automatic_collection && '자동 수집 제외 · '}
+                {freshness.history_session ? '일봉 ' + freshness.history_session : '일봉 미확인'}
+              </span>
+            )}
+          </div>
+        </div>
+        <div className="shrink-0 text-right text-sm font-semibold tabular-nums">
+          {stock.current_price != null && <div>{marketMoney(stock.current_price, stock.market)}</div>}
+          {change != null && <div className={change > 0 ? 'text-gain' : change < 0 ? 'text-loss' : 'text-muted-foreground'}>
+            {change > 0 && '+'}{change.toFixed(2)}%
+          </div>}
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <StockTagButtons className="contents" stockId={stock.id} name={stock.name} />
+        <NaverChartBadge stock={stock} />
+      </div>
+    </li>
+  );
+}
 
-const getChangeColor = (changePercent?: number) => {
-  if (!changePercent) return 'text-muted-foreground';
-  if (changePercent > 0) return 'text-gain';
-  if (changePercent < 0) return 'text-loss';
-  return 'text-muted-foreground';
-};
+export default function SearchBar() {
+  const { user } = useAuth();
+  const [value, setValue] = useState('');
+  const [debounced, setDebounced] = useState('');
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const resultsId = useId();
+  const query = value.trim();
+  const visible = open && !!query;
+  const ready = visible && query === debounced;
 
-
-const escapeRegex = (str: string) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
-const SearchBar = React.memo<SearchBarProps>(({ onStockSelect, market }) => {
-  const [searchQuery, setSearchQuery] = useState('');
-  const [searchResults, setSearchResults] = useState<Stock[]>([]);
-  const [isSearching, setIsSearching] = useState(false);
-  const [showResults, setShowResults] = useState(false);
-  const [selectedIndex, setSelectedIndex] = useState(-1);
-  const searchRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
-  const debounceTimerRef = useRef<NodeJS.Timeout | null>(null);
-  const lastSearchQueryRef = useRef<string>(''); // 마지막 검색어 추적
-  const MIN_SEARCH_LENGTH = 1; // 최소 검색 글자 수
-  const DEBOUNCE_DELAY = 500; // 디바운싱 시간 (ms)
-
-  // 외부 클릭 감지
   useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (searchRef.current && !searchRef.current.contains(event.target as Node)) {
-        setShowResults(false);
-      }
+    const timer = setTimeout(() => setDebounced(query), 250);
+    return () => clearTimeout(timer);
+  }, [query]);
+
+  useEffect(() => {
+    if (!visible) return;
+    const closeOutside = (event: Event) => {
+      if (!root.current?.contains(event.target as Node)) setOpen(false);
     };
-
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
-
-  // 검색 실행
-  const performSearch = async (query: string) => {
-    const trimmedQuery = query.trim();
-
-    // 검색어가 비어있거나 최소 길이보다 짧으면 취소
-    if (!trimmedQuery || trimmedQuery.length < MIN_SEARCH_LENGTH) {
-      setSearchResults([]);
-      setShowResults(false);
-      lastSearchQueryRef.current = '';
-      return;
-    }
-
-    // 이전 검색어와 동일하면 API 호출 생략
-    if (trimmedQuery === lastSearchQueryRef.current) {
-      return;
-    }
-
-    setIsSearching(true);
-    try {
-      const response = await stockApi.searchStocks({
-        q: trimmedQuery, market, ranked_only: !!market,
-        limit: 10,
-      });
-      setSearchResults(response.stocks);
-      setShowResults(true);
-      setSelectedIndex(-1);
-      lastSearchQueryRef.current = trimmedQuery;
-    } catch (error) {
-      console.error('Search error:', error);
-      toast.error('검색 중 오류가 발생했습니다.');
-      setSearchResults([]);
-      lastSearchQueryRef.current = '';
-    } finally {
-      setIsSearching(false);
-    }
-  };
-
-  // 디바운싱 처리
-  useEffect(() => {
-    if (debounceTimerRef.current) {
-      clearTimeout(debounceTimerRef.current);
-    }
-
-    const trimmedQuery = searchQuery.trim();
-
-    // 검색어가 비어있으면 결과 초기화
-    if (trimmedQuery.length === 0) {
-      setSearchResults([]);
-      setShowResults(false);
-      lastSearchQueryRef.current = '';
-      return;
-    }
-
-    // 최소 길이 미만이면 검색 안 함
-    if (trimmedQuery.length < MIN_SEARCH_LENGTH) {
-      setSearchResults([]);
-      setShowResults(false);
-      return;
-    }
-
-    debounceTimerRef.current = setTimeout(() => {
-      performSearch(searchQuery);
-    }, DEBOUNCE_DELAY);
-
+    document.addEventListener('pointerdown', closeOutside);
+    document.addEventListener('focusin', closeOutside);
     return () => {
-      if (debounceTimerRef.current) {
-        clearTimeout(debounceTimerRef.current);
-      }
+      document.removeEventListener('pointerdown', closeOutside);
+      document.removeEventListener('focusin', closeOutside);
     };
-  }, [searchQuery, market]);
+  }, [visible]);
 
-  // 키보드 네비게이션
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (!showResults || searchResults.length === 0) return;
+  const search = useQuery({
+    queryKey: ['stocks', 'search', user?.id, debounced],
+    queryFn: ({ signal }) => stockApi.searchStocks({ q: debounced, limit: 10 }, signal),
+    enabled: !!user && ready,
+    retry: false,
+  });
+  const loading = !ready || search.isPending;
+  const stocks = search.data?.stocks ?? [];
 
-    switch (e.key) {
-      case 'ArrowDown':
-        e.preventDefault();
-        setSelectedIndex((prev) =>
-          prev < searchResults.length - 1 ? prev + 1 : prev
-        );
-        break;
-      case 'ArrowUp':
-        e.preventDefault();
-        setSelectedIndex((prev) => (prev > 0 ? prev - 1 : -1));
-        break;
-      case 'Enter':
-        e.preventDefault();
-        if (selectedIndex >= 0 && selectedIndex < searchResults.length) {
-          const stock = searchResults[selectedIndex];
-          handleOpenChart(e as any, stock);
-          setSearchQuery('');
-          setShowResults(false);
-          setSearchResults([]);
-          setSelectedIndex(-1);
-        }
-        break;
-      case 'Escape':
-        setShowResults(false);
-        setSelectedIndex(-1);
-        break;
+  function handleKeys(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.nativeEvent.isComposing) return;
+    if (event.key === 'Escape') {
+      input.current?.focus();
+      setOpen(false);
+      return;
     }
-  };
-
-  // 종목 선택
-  const handleStockSelect = (stock: Stock) => {
-    setSearchQuery('');
-    setShowResults(false);
-    setSearchResults([]);
-    setSelectedIndex(-1);
-    onStockSelect?.(stock);
-  };
-
-  // 검색 초기화
-  const handleClear = useCallback(() => {
-    setSearchQuery('');
-    setSearchResults([]);
-    setShowResults(false);
-    setSelectedIndex(-1);
-    lastSearchQueryRef.current = '';
-    inputRef.current?.focus();
-  }, []);
-
-  // 네이버 차트 열기
-  const handleOpenChart = useCallback((e: React.MouseEvent, stock: Stock) => {
-    e.stopPropagation();
-    window.open(getNaverChartUrl(stock), '_blank');
-  }, []);
-
-  // 검색어 하이라이트 처리 (useMemo로 캐싱)
-  const highlightMatch = useMemo(() => {
-    const query = searchQuery.trim();
-    if (!query) return (text: string) => text;
-
-    const regex = new RegExp(`(${escapeRegex(query)})`, 'gi');
-    return (text: string) => {
-      const parts = text.split(regex);
-      return parts.map((part, index) =>
-        regex.test(part) ? (
-          <mark key={index} className="bg-yellow-300/80 dark:bg-yellow-500/50 text-foreground px-0.5 rounded-sm">
-            {part}
-          </mark>
-        ) : (
-          part
-        )
-      );
-    };
-  }, [searchQuery, market]);
+    if (!visible || loading) return;
+    const links = Array.from(event.currentTarget.querySelectorAll<HTMLAnchorElement>('[data-stock-link]'));
+    const index = links.indexOf(event.target as HTMLAnchorElement);
+    if (event.target !== input.current && index === -1) return;
+    if (event.key === 'Enter' && index === -1) {
+      event.preventDefault();
+      links[0]?.click();
+    } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      const next = index + (event.key === 'ArrowDown' ? 1 : -1);
+      (links[next] ?? input.current)?.focus();
+    }
+  }
 
   return (
-    <div ref={searchRef} className="relative w-full max-w-2xl">
-      {/* 검색 입력창 */}
-      <div className="relative">
-        <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground pointer-events-none" />
-        <Input
-          ref={inputRef}
-          type="text"
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          onKeyDown={handleKeyDown}
-          onFocus={() => {
-            if (searchResults.length > 0) {
-              setShowResults(true);
-            }
-          }}
-          placeholder="종목명 또는 심볼 검색..."
-          className="pl-12 pr-12 h-12"
-        />
-        {searchQuery && (
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={handleClear}
-            className="absolute right-2 top-1/2 -translate-y-1/2 h-8 w-8"
-          >
-            <X className="h-4 w-4" />
-          </Button>
-        )}
-        {isSearching && (
-          <div className="absolute right-12 top-1/2 -translate-y-1/2">
-            <Loader2 className="h-4 w-4 animate-spin text-primary" />
-          </div>
-        )}
-      </div>
-
-      {/* 검색 결과 드롭다운 */}
-      {showResults && searchResults.length > 0 && (
-        <Card className="absolute z-50 w-full mt-2 shadow-lg max-h-[600px] overflow-y-auto">
-          {searchResults.map((stock, index) => {
-            return (
-              <div
-                key={stock.id}
-                className={cn(
-                  "px-4 py-3 border-b border-border/50 last:border-b-0 transition-colors",
-                  index === selectedIndex ? "bg-accent" : "hover:bg-muted/50"
-                )}
-              >
-                <div className="flex items-start justify-between gap-4">
-                  <div className="flex-1 min-w-0">
-                    {/* 종목명 & 심볼 & 차트 버튼 */}
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mb-2">
-                      <button
-                        onClick={(e) => handleOpenChart(e, stock)}
-                        className="max-w-full font-semibold text-foreground hover:text-primary hover:underline cursor-pointer transition-colors text-left truncate"
-                      >
-                        {highlightMatch(stock.name)}
-                      </button>
-                      <span className="text-sm text-muted-foreground font-mono flex-shrink-0">
-                        {highlightMatch(stock.symbol)}
-                      </span>
-                      <NaverChartBadge stock={stock} />
-                    </div>
-
-                    {/* 거래소 & 시가총액 */}
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground mb-2">
-                      <Badge variant="secondary" className="font-medium">
-                        {marketName(stock.market)} · {stock.exchange || stock.market}
-                      </Badge>
-                      {stock.market_cap && (
-                        <span className="font-mono">
-                          시총 {marketCap(stock.market_cap, stock.market)}
-                        </span>
-                      )}
-                      {stock.sector && (
-                        <span className="truncate max-w-[200px]">
-                          {stock.sector}
-                        </span>
-                      )}
-                    </div>
-
-                    <StockTagButtons stockId={stock.id} name={stock.name} className="mt-2" />
-                  </div>
-
-                  {/* 가격 정보 */}
-                  <div className="flex flex-col items-end flex-shrink-0">
-                    {stock.current_price && (
-                      <span className="font-mono font-semibold text-foreground">
-                        {marketMoney(stock.current_price, stock.market)}
-                      </span>
-                    )}
-                    {stock.change_percent !== undefined && (
-                      <div className={`flex items-center gap-1 text-sm font-semibold ${getChangeColor(stock.change_percent)}`}>
-                        {stock.change_percent > 0 ? (
-                          <TrendingUp className="h-3 w-3" />
-                        ) : stock.change_percent < 0 ? (
-                          <TrendingDown className="h-3 w-3" />
-                        ) : null}
-                        <span className="font-mono">
-                          {formatChange(stock.change_percent)}
-                        </span>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </Card>
-      )}
-
-      {/* 검색 결과 없음 */}
-      {showResults && !isSearching && searchQuery && searchResults.length === 0 && (
-        <Card className="absolute z-50 w-full mt-2 shadow-lg px-4 py-8 text-center">
-          <p className="text-muted-foreground">
-            '<span className="font-semibold">{searchQuery}</span>' 검색 결과가 없습니다.
-          </p>
-        </Card>
+    <div role="search" aria-label="종목 통합 검색" ref={root} onKeyDown={handleKeys} className="relative w-full max-w-2xl text-foreground">
+      <Search aria-hidden className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+      <Input ref={input} value={value} autoComplete="off" aria-label="미국·한국 종목 검색"
+        placeholder="미국·한국 종목명 또는 코드 검색" aria-controls={visible ? resultsId : undefined}
+        onFocus={() => setOpen(true)} onClick={() => setOpen(true)}
+        onChange={event => { setValue(event.target.value); setOpen(true); }}
+        className="h-10 rounded-xl bg-muted/40 pl-10 pr-10 placeholder:text-sm" />
+      {value && <button type="button" aria-label="검색어 지우기" className="absolute right-1 top-1 grid size-8 place-items-center rounded-lg text-muted-foreground hover:bg-accent"
+        onClick={() => { setValue(''); input.current?.focus(); }}>
+        <X className="size-4" />
+      </button>}
+      {visible && (
+        <div id={resultsId} key={query} className="absolute inset-x-0 top-full z-40 mt-2 max-h-[min(36rem,65dvh)] overflow-y-auto overscroll-contain rounded-xl border bg-card text-sm text-card-foreground shadow-xl">
+          {loading ? <p role="status" className="flex items-center justify-center gap-2 p-5 text-muted-foreground"><Loader2 className="size-4 animate-spin" />검색 중…</p>
+            : search.isError ? <p role="alert" className="p-5 text-center">검색에 실패했습니다. <button className="underline" onClick={() => search.refetch()}>다시 시도</button></p>
+            : stocks.length ? (
+              <ul className="divide-y">
+                {stocks.map(stock => <SearchResult key={stock.id} stock={stock} query={query} onSelect={() => setOpen(false)} />)}
+              </ul>
+            ) : <p role="status" className="p-5 text-center text-muted-foreground">일치하는 미국·한국 종목이 없습니다.</p>}
+        </div>
       )}
     </div>
   );
-});
-
-SearchBar.displayName = 'SearchBar';
-
-export default SearchBar;
+}

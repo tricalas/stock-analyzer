@@ -6,6 +6,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useTags } from '@/contexts/TagContext';
 import { interests } from '@/components/space-dashboard/interests';
 import SolarNavigation from '@/components/SolarNavigation';
+import SearchBar from '@/components/SearchBar';
 import { Toaster } from '@/components/ui/sonner';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import styles from './solar-home.module.css';
@@ -34,6 +35,7 @@ export default function HomePage() {
           <Link href="/" aria-current="page" className={styles.activeNav}>홈</Link>
           {navigation.map(item => <Link href={item.href} key={item.href}>{item.title}</Link>)}
         </nav>
+        {isAuthenticated && <div className={styles.stockSearch}><SearchBar /></div>}
         <div className={styles.headerActions}>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>

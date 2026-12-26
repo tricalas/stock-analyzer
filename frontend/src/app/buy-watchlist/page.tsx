@@ -1,9 +1,10 @@
 'use client';
 
+import StockListFilter from '@/components/StockListFilter';
 import StockTagButtons from '@/components/StockTagButtons';
 import { useState } from 'react';
 import { useQueries } from '@tanstack/react-query';
-import { LayoutGrid, List, ListChecks, RefreshCw, Search } from 'lucide-react';
+import { LayoutGrid, List, ListChecks, RefreshCw } from 'lucide-react';
 import AppLayout from '@/components/AppLayout';
 import CandleChart from '@/components/CandleChart';
 import NaverChartBadge from '@/components/NaverChartBadge';
@@ -152,10 +153,7 @@ export default function BuyWatchlist() {
         <select aria-label="신호 필터" className="h-9 rounded-lg border bg-background px-2" value={scope} onChange={e => setScope(e.target.value)}>
           <option value="all">모든 신호</option><option value="new">신규 재돌파</option><option value="planned">모의매수 예정</option>
         </select>
-        <label className="flex h-9 min-w-36 flex-1 items-center gap-2 rounded-lg border px-3 @3xl:max-w-64">
-          <Search className="size-4 shrink-0 text-muted-foreground" />
-          <input type="search" aria-label="종목명 또는 코드" placeholder="종목명 또는 코드" className="w-full min-w-0" value={search} onChange={e => setSearch(e.target.value)} />
-        </label>
+        <StockListFilter value={search} onChange={setSearch} />
         <span aria-live="polite" className="ml-auto text-xs text-muted-foreground">{rows.length}종목</span>
         <div className="flex rounded-lg bg-muted p-1">
           {[false, true].map(grid => <Button key={String(grid)} variant={gallery === grid ? 'outline' : 'ghost'} size="sm" aria-label={grid ? '차트 보기' : '목록 보기'} aria-pressed={gallery === grid} onClick={() => setGallery(grid)}>

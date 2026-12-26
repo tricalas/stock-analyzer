@@ -1,4 +1,5 @@
 'use client';
+import StockListFilter from '@/components/StockListFilter';
 import StockTagButtons from '@/components/StockTagButtons';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -99,7 +100,7 @@ export default function OperationsPage() {
     <section className="space-y-3"><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-semibold">수집 실패·검토 기록 <span className="text-muted-foreground">{recovery.data?.total ?? data.recovery_count}</span></h2>
       <Button variant="outline" disabled={busy || running || !data.recovery_count} onClick={() => action('/runs', { market, scope: 'retry' })}><RefreshCw className="h-4 w-4 mr-2"/>실패 종목 전체 재시도</Button></div>
       <p className="text-xs text-muted-foreground">원래 종목코드·태그·과거 기록은 보존됩니다. 공급사 코드 변경은 확인된 값으로 수정하고 재수집해주세요.</p>
-      <div className="flex flex-wrap gap-2"><Input aria-label="종목 검색" className="max-w-xs" value={search} placeholder="종목코드·이름 검색" onChange={e => {setSearch(e.target.value);setPage(0);}}/>
+      <div className="flex flex-wrap gap-2"><StockListFilter value={search} onChange={value => { setSearch(value); setPage(0); }} />
         <select aria-label="검토 상태" className="rounded-md border bg-background px-3 text-sm h-10" value={reviewStatus} onChange={e=>{setReviewStatus(e.target.value);setPage(0);}}><option value="open">복구 필요</option><option value="reviewed">검토 완료·수집 중단</option><option value="resolved">수집 복구 완료</option><option value="all">전체 기록</option></select>
         <select aria-label="실패 원인" className="rounded-md border bg-background px-3 text-sm h-10 max-w-full" value={reason} onChange={e => {setReason(e.target.value);setPage(0);}}><option value="">모든 원인</option>{Object.entries(reasons).map(([key,label]) => <option key={key} value={key}>{label}</option>)}</select></div>
       {recovery.error && <p role="alert" className="text-sm text-destructive">실패 종목을 불러오지 못했습니다.</p>}

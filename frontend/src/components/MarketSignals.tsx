@@ -1,11 +1,12 @@
 'use client';
 
+import StockListFilter from '@/components/StockListFilter';
 import StockTagButtons from '@/components/StockTagButtons';
 import { marketName, type Market } from '@/lib/market';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { Activity, ArrowDown, ArrowUp, ExternalLink, RefreshCw, Search } from 'lucide-react';
+import { Activity, ArrowDown, ArrowUp, ExternalLink, RefreshCw } from 'lucide-react';
 import { Toaster } from 'sonner';
 import CandleChart from './CandleChart';
 import { useChartPreviews } from '@/hooks/useChartPreviews';
@@ -94,7 +95,7 @@ export default function MarketSignals({ market }: { market: Market }) {
     </div>
     <section aria-label="신호 필터" className="space-panel p-4 space-y-3">
       <div className="grid grid-cols-2 lg:grid-cols-6 gap-3">
-        <label className="col-span-2 text-xs text-muted-foreground space-y-1.5"><span>종목 검색</span><div className="relative"><Search className="absolute left-3 top-3 h-4 w-4"/><input className={cn(fieldClass,'pl-9 text-foreground')} aria-label="종목 검색" placeholder="티커 또는 종목명" value={search} onChange={e => setSearch(e.target.value)} maxLength={50}/></div></label>
+        <div className="col-span-2 self-end"><StockListFilter value={search} onChange={setSearch} maxLength={50} /></div>
         <label className="text-xs text-muted-foreground space-y-1.5"><span>전략</span><select aria-label="전략" className={cn(fieldClass,'text-foreground')} value={strategy} onChange={e => setStrategy(e.target.value)}><option value="all">전체 전략</option>{Object.entries(strategies[category]).map(([value,label]) => <option key={value} value={value}>{label}</option>)}</select></label>
         <label className="text-xs text-muted-foreground space-y-1.5"><span>발생 기간</span><select aria-label="발생 기간" className={cn(fieldClass,'text-foreground')} value={days} onChange={e => setDays(Number(e.target.value))}>{[3,10,30].map(value => <option key={value} value={value}>최근 {value}일</option>)}</select></label>
         <label className="text-xs text-muted-foreground space-y-1.5"><span>발생 후 등락</span><select aria-label="발생 후 등락" className={cn(fieldClass,'text-foreground')} value={returnFilter} onChange={e => setReturnFilter(e.target.value)}><option value="all">전체 등락</option><option value="positive">상승 (&gt;0%)</option><option value="negative">하락 (&lt;0%)</option><option value="flat">보합 (=0%)</option><option value="unknown">등락 미확인</option></select></label>

@@ -313,8 +313,8 @@ export const stockApi = {
     market?: string;
     ranked_only?: boolean;
     limit?: number;
-  }): Promise<StockListResponse> => {
-    const response = await api.get('/api/stocks/search', { params });
+  }, signal?: AbortSignal): Promise<StockListResponse> => {
+    const response = await api.get('/api/stocks/search', { params, signal });
     return response.data;
   },
 
@@ -477,6 +477,7 @@ export const stockApi = {
   },
 
   getStocksByTag: async (tagName: string, params?: {
+    market?: Market;
     skip?: number;
     limit?: number;
   }): Promise<StockListResponse> => {

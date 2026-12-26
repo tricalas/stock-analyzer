@@ -18,7 +18,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, inspect, text
 import redis
 from app.database import Base, engine, SessionLocal
-from app.models import Stock, StockPriceHistory, StockSignal, User, StockTag
+from app.models import Stock, StockPriceHistory, StockSignal, User, StockTag, StockTagAssignment
 from app.auth import create_access_token
 from app.main import app
 from app.bootstrap import seed_default_tags
@@ -210,6 +210,54 @@ class Regressions(unittest.TestCase):
         self.assertEqual(self.client.get('/api/dislikes',headers=self.headers(self.user)).json()['total'],1)
         self.assertEqual(self.client.delete(path+'/favorite',headers=self.headers(self.user)).status_code,200)
         self.assertEqual(self.client.get('/api/favorites',headers=self.headers(self.user)).json()['total'],0)
+
+    def test_global_stock_search_balances_markets_and_finds_unranked_tickers(self):
+        self.db.add_all([
+            Stock(symbol='TEM', name='템퍼스 AI', market='US', market_cap=50),
+            Stock(symbol='TEMP', name='Other', market='US', market_cap=100, collection_rank=2),
+            Stock(symbol='OLD', name='TEM', market='US', is_active=False),
+            *(Stock(symbol=f'{i:06}', name=f'TEM 한국 {i}', market='KR', market_cap=1000000+i)
+              for i in range(12)),
+        ])
+        self.db.commit()
+
+        def search(q, **params):
+            response = self.client.get('/api/stocks/search', headers=self.headers(self.user),
+                                       params={'q': q, 'limit': 3, **params})
+            self.assertEqual(response.status_code, 200, response.text)
+            return [s['symbol'] for s in response.json()['stocks']]
+
+        self.assertEqual(search('tem'), ['TEM', '000011', 'TEMP'])
+        self.assertEqual(search('템퍼스'), ['TEM'])
+        self.assertEqual(search('000006'), ['000006'])
+        self.assertEqual(search('tem', market='US', ranked_only=True), ['TEMP'])
+        self.assertEqual(search('%'), [])
+
+    def test_tag_markets_filter_before_pagination_and_keep_counts_private(self):
+        kr = Stock(symbol='000001', name='KR', market='KR', market_cap=1000)
+        us = Stock(symbol='NEXT', name='US', market='US', market_cap=100)
+        self.db.add_all([kr, us])
+        self.db.flush()
+        headers = self.headers(self.user)
+        for name in ('favorite', 'owned', 'recommended', 'watching'):
+            tag = self.db.query(StockTag).filter_by(name=name).one()
+            self.db.add_all(StockTagAssignment(stock_id=s.id, tag_id=tag.id, user_token=self.user.user_token)
+                            for s in (kr, us, self.stock))
+            self.db.commit()
+            url = f'/api/stocks/by-tag/{name}'
+            for params, total, symbol in [({}, 3, kr.symbol), ({'market': 'US'}, 2, us.symbol),
+                                          ({'market': 'KR'}, 1, kr.symbol),
+                                          ({'market': 'US', 'skip': 1}, 2, self.stock.symbol)]:
+                response = self.client.get(url, params={'limit': 1, **params}, headers=headers)
+                self.assertEqual(response.status_code, 200, response.text)
+                page = response.json()
+                self.assertEqual(page['market_counts'], {'US': 2, 'KR': 1})
+                self.assertEqual(page['total'], total)
+                self.assertEqual([s['symbol'] for s in page['stocks']], [symbol])
+            empty = self.client.get(url, params={'market': 'US', 'limit': 1}, headers=self.headers(self.other)).json()
+            self.assertEqual(empty['market_counts'], {'US': 0, 'KR': 0})
+            self.assertEqual(empty['stocks'], [])
+            self.assertEqual(self.client.get(url, params={'market': 'XX'}, headers=headers).status_code, 422)
 
     def test_card_tag_assignments_are_private_and_follow_toggles(self):
         url = '/api/tags'

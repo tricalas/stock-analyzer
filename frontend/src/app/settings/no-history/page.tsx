@@ -1,17 +1,17 @@
 'use client';
 
+import StockListFilter from '@/components/StockListFilter';
 import StockTagButtons from '@/components/StockTagButtons';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table';
 
 import { apiFetch, API_BASE_URL } from '@/lib/http';
 
 import { useState } from 'react';
-import { Trash2, AlertTriangle, RefreshCw, Search, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Trash2, AlertTriangle, RefreshCw, ChevronLeft, ChevronRight } from 'lucide-react';
 import { toast } from 'sonner';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import {
   AlertDialog,
@@ -211,17 +211,7 @@ export default function NoHistoryStocksPage() {
         </Card>
       </div>
 
-      {/* 검색 */}
-      <div className="relative">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-        <Input
-          type="text"
-          placeholder="현재 페이지에서 검색..."
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          className="pl-10"
-        />
-      </div>
+      <StockListFilter label="현재 페이지 필터" value={searchQuery} onChange={setSearchQuery} />
 
       {/* 종목 목록 */}
       <Card>

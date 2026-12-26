@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
-from sqlalchemy import text
+from sqlalchemy import case, func, text
 from typing import List, Optional
 from datetime import datetime, date, timedelta
 import logging
@@ -83,22 +83,28 @@ def search_stocks(
             if exclude_stock_ids:
                 query = query.filter(~Stock.id.in_(exclude_stock_ids))
 
-    # 종목명 또는 심볼로 검색 (대소문자 구분 없음)
-    search_filter = (
-        Stock.name.ilike(f'%{q}%') |
-        Stock.symbol.ilike(f'%{q}%')
-    )
-    query = query.filter(search_filter)
+    # 검색어에 포함된 %와 _도 문자 그대로 검색한다.
+    term = q.lower()
+    name, symbol = func.lower(Stock.name), func.lower(Stock.symbol)
+    query = query.filter(name.contains(term, autoescape=True) | symbol.contains(term, autoescape=True))
 
     # 마켓 필터
     if market:
         query = query.filter(Stock.market == market)
 
-    # 시가총액 내림차순 정렬 (검색 결과에서도 큰 기업이 먼저)
-    query = query.order_by(
-        Stock.market_cap.desc().nullslast(),
-        Stock.id.asc()
+    # 원화와 천 달러 단위의 시총을 직접 비교하지 않고 시장별 결과를 교차 표시한다.
+    match = case(
+        (symbol == term, 0),
+        (name == term, 1),
+        (symbol.startswith(term, autoescape=True) | name.startswith(term, autoescape=True), 2),
+        else_=3,
     )
+    order = (match, Stock.market_cap.desc().nullslast(), Stock.id.asc())
+    if market:
+        query = query.order_by(*order)
+    else:
+        position = func.row_number().over(partition_by=Stock.market, order_by=order)
+        query = query.order_by(position, match, Stock.id)
 
     # 제한된 수만 가져오기 (자동완성용)
     stocks = query.limit(limit).all()

@@ -60,6 +60,11 @@
 .navigation a:hover, .navigation .activeNav { color: #fff; }
 .activeNav::after { content: ''; position: absolute; height: 2px; background: #fbd29a; bottom: 0; left: 0; right: 0; box-shadow: 0 0 16px #fbd29ab0; }
 .headerActions { display: flex; align-items: center; gap: 16px; }
+.stockSearch { flex: 1 1 440px; min-width: 290px; max-width: 560px; }
+.header:has(.stockSearch) .navigation { margin-left: 0; gap: 22px; white-space: nowrap; }
+@media (max-width: 1150px) {
+  .header:has(.stockSearch) .navigation { display: none; }
+}
 .menuButton, .profileButton { display: flex; align-items: center; gap: 8px; background: transparent; color: #bdc5d6; border: 0; cursor: pointer; font-size: 13px; white-space: nowrap; min-height: 44px; }
 .menuButton:hover, .profileButton:hover { color: white; }
 .avatar { width: 35px; height: 35px; display: grid; place-items: center; background: #192437b9; color: #e2e9fb; border: 1px solid #ffffff20; border-radius: 50%; font-size: 14px; font-weight: 700; }
@@ -203,5 +208,9 @@
   .planetPanel .panelContent p { display: none; }
   .planetPanel { padding-block: 8px; }
   .panelImage { width: 42px; }
+}
+@media (max-width: 640px) {
+  .header:has(.stockSearch) { height: auto; flex-wrap: wrap; gap: 4px; padding-block: 4px 10px; }
+  .stockSearch { order: 1; flex: 1 0 100%; min-width: 0; max-width: none; }
 }
 @media (prefers-reduced-motion: reduce) { .sunHalo, .sunImage, .planetPanel { animation: none; } .planetVisual, .planetLabel, .planetFocusRing, .primaryLink { transition: none; } }

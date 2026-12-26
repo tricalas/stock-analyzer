@@ -1,5 +1,6 @@
 'use client';
 
+import StockListFilter from '@/components/StockListFilter';
 import { useState, useEffect, useRef } from 'react';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { stockApi, Stock, Ma90Mode } from '@/lib/api';
@@ -10,7 +11,6 @@ import { Target, CalendarDays } from 'lucide-react';
 import ScrollToTopButton from '@/components/atoms/ScrollToTopButton';
 import { openNaverChartNewTab } from '@/lib/naverStock';
 import { Toaster } from '@/components/ui/sonner';
-import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 
 const modes: { value: Ma90Mode; label: string }[] = [
@@ -75,8 +75,7 @@ export default function MaScreenerPage({ period, market = 'US' }: { period: 90 |
               </select>
             </label>
             {selectedDate && <Button variant="ghost" size="sm" onClick={() => setSelectedDate('')}>최신 기록</Button>}
-            <Input aria-label="종목 검색" placeholder="종목명 또는 티커 검색" value={searchInput} onChange={e => setSearchInput(e.target.value)}
-              className="w-full sm:w-60" />
+            <StockListFilter value={searchInput} onChange={setSearchInput} />
           </div>
           <div className="flex flex-wrap gap-2" role="group" aria-label="목록 구분">
             {modes.map(m => <Button key={m.value} size="sm" variant={mode === m.value ? 'default' : 'outline'} aria-pressed={mode === m.value} onClick={() => setMode(m.value)}>
