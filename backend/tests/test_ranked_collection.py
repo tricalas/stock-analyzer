@@ -4,7 +4,7 @@ from unittest.mock import Mock, patch
 import test_regressions as fixtures
 from app.models import PipelineItem, Stock
 from app.crawlers.crawler_manager import CrawlerManager
-from app.crawlers.ranked_listings import exchange_rows, select_listings, LIMITS
+from app.crawlers.ranked_listings import exchange_rows, ranked_quotes, select_listings, LIMITS
 from app.workflow import create_run, _add_items, daily_run_key
 
 
@@ -14,11 +14,53 @@ class RankedCollection(unittest.TestCase):
     tearDown = fixtures.Regressions.tearDown
 
     def test_quotas_global_sort_tie_break_and_exclusions(self):
-        self.assertEqual(LIMITS, {'US': 500, 'KOSPI': 200, 'KOSDAQ': 100})
+        self.assertEqual(LIMITS, {'US': 500, 'NASDAQ': 250, 'KOSPI': 200, 'KOSDAQ': 100})
         quotes = [dict(symbol=s, market_cap=v) for s, v in [('X', 99), ('B', 5), ('A', 5), ('A', 5), ('C', 8)]]
         self.assertEqual([s['symbol'] for s in select_listings(quotes, 3, {'X'})], ['C', 'A', 'B'])
         with self.assertRaises(ValueError):
             select_listings(quotes, 4, {'X'})
+
+    def test_us_adds_only_missing_nasdaq_listings_to_one_ranking(self):
+        nasdaq = [dict(symbol=f'N{i}', market_cap=1000-i) for i in range(1, 252)]
+        feeds = {
+            'NASDAQ': [dict(symbol='PAUSED', market_cap=2000), nasdaq[0], *reversed(nasdaq)],
+            'NYSE': [dict(symbol=f'Y{i}', market_cap=1100) for i in range(346)],
+            'AMEX': [dict(symbol='A', market_cap=1200)],
+        }
+        with patch('app.crawlers.ranked_listings.exchange_rows',
+                   side_effect=lambda session, exchange, *args: iter(feeds[exchange])):
+            group, = ranked_quotes('US', {'PAUSED'}, None)
+            self.assertEqual(group, feeds['AMEX'] + sorted(feeds['NYSE'], key=lambda s: s['symbol']) + nasdaq[:250])
+            self.assertEqual(len(group), 597)
+
+            # The Nasdaq minimum must never cap the number in the US top 500.
+            feeds['NYSE'] = feeds['NYSE'][:248]
+            group, = ranked_quotes('US', {'PAUSED'}, None)
+            self.assertEqual(len(group), 500)
+            self.assertEqual(group[-251:], nasdaq)
+
+    @patch.dict(LIMITS, US=2, NASDAQ=2)
+    def test_nasdaq_extras_reach_daily_collection_and_survive_incomplete_refresh(self):
+        def quote(symbol, exchange, cap):
+            return dict(symbol=symbol, name=symbol, exchange=exchange, market='US', market_cap=cap, current_price=10)
+
+        feeds = {'NASDAQ': [quote('N', 'NASDAQ', 2), quote('TEM', 'NASDAQ', 1)],
+                 'NYSE': [quote('Y', 'NYSE', 3)], 'AMEX': []}
+        manager = CrawlerManager()
+        with patch('app.crawlers.ranked_listings.exchange_rows',
+                   side_effect=lambda session, exchange, *args: iter(feeds[exchange])):
+            manager.update_stock_list('US')
+            feeds['NASDAQ'].pop()
+            with self.assertRaisesRegex(ValueError, '1 of 2'):
+                manager.update_stock_list('US')
+
+        run = create_run(self.db, market='US')
+        _add_items(self.db, run)
+        self.db.flush()
+        items = self.db.query(Stock.symbol, Stock.collection_rank).join(
+            PipelineItem, PipelineItem.stock_id == Stock.id
+        ).filter(PipelineItem.run_id == run.id).order_by(Stock.collection_rank).all()
+        self.assertEqual(items, [('Y', 1), ('N', 2), ('TEM', 3)])
 
     def test_exchange_pages_stop_after_enough_tradable_candidates(self):
         session = Mock()

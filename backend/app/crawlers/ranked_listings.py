@@ -4,7 +4,7 @@ from itertools import chain, count
 import requests
 
 
-LIMITS = {'US': 500, 'KOSPI': 200, 'KOSDAQ': 100}
+LIMITS = {'US': 500, 'NASDAQ': 250, 'KOSPI': 200, 'KOSDAQ': 100}
 US_EXCHANGES = ('NASDAQ', 'NYSE', 'AMEX')
 
 
@@ -70,10 +70,15 @@ def select_listings(rows, limit, excluded):
 def ranked_quotes(market, excluded, parse_us):
     with requests.Session() as session:
         if market == 'US':
-            feeds = [exchange_rows(session, exchange, parse_us, LIMITS['US'], excluded) for exchange in US_EXCHANGES]
-            # Exchange pages may overlap or arrive slightly out of cap order.
-            merged = chain.from_iterable(feeds)
-            return [select_listings(merged, LIMITS['US'], excluded)]
+            # Nasdaq can contribute more than 250 listings to the US top 500.
+            feeds = {exchange: list(exchange_rows(session, exchange, parse_us, LIMITS['US'], excluded))
+                     for exchange in US_EXCHANGES}
+            us = select_listings(chain.from_iterable(feeds.values()), LIMITS['US'], excluded)
+            nasdaq = select_listings(feeds['NASDAQ'], LIMITS['NASDAQ'], excluded)
+            # Publish one ranking, keeping the US top 500 in their original order.
+            included = {stock['symbol'] for stock in us}
+            us.extend(stock for stock in nasdaq if stock['symbol'] not in included)
+            return [us]
         if market == 'KR':
             return [select_listings(exchange_rows(session, exchange, parse_us, LIMITS[exchange], excluded), LIMITS[exchange], excluded)
                     for exchange in ('KOSPI', 'KOSDAQ')]
