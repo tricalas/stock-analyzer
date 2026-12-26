@@ -647,20 +647,20 @@ class MASignalAnalyzer:
 
             from app.market_clock import latest_session
             as_of = latest_session(market=stock.market)[0]
-            start_date = as_of - timedelta(days=days + 90)  # MA 계산용 추가 데이터
-
+            # Keep MA60 for existing signal/alignment consumers. Only the detail
+            # chart needs MA200, including on its first visible trading day.
+            detail_periods = [*self.MA_PERIODS, 200]
             price_history = db.query(StockPriceHistory).filter(
                 StockPriceHistory.stock_id == stock_id,
-                StockPriceHistory.date >= start_date,
                 StockPriceHistory.date <= as_of
-            ).order_by(StockPriceHistory.date.asc()).all()
+            ).order_by(StockPriceHistory.date.desc()).limit(days + max(detail_periods) - 1).all()
 
-            if len(price_history) < 90:
+            if not price_history:
                 return None
 
             # DataFrame 생성 및 MA 계산
             data = []
-            for ph in price_history:
+            for ph in reversed(price_history):
                 data.append({
                     'date': ph.date.isoformat(),
                     'open': ph.open_price,
@@ -671,11 +671,9 @@ class MASignalAnalyzer:
                 })
 
             df = pd.DataFrame(data)
-            df['date_obj'] = pd.to_datetime(df['date'])
-            df.set_index('date_obj', inplace=True)
 
             # MA 계산
-            for period in self.MA_PERIODS:
+            for period in detail_periods:
                 df[f'ma_{period}'] = df['close'].rolling(window=period, min_periods=period).mean()
 
             # 최근 days일만 반환
@@ -684,7 +682,7 @@ class MASignalAnalyzer:
             # 현재 MA 값
             latest = display_df.iloc[-1]
             ma_values = {}
-            for period in self.MA_PERIODS:
+            for period in detail_periods:
                 val = latest.get(f'ma_{period}')
                 if pd.notna(val):
                     ma_values[period] = float(round(val, 2))
@@ -708,7 +706,7 @@ class MASignalAnalyzer:
                     'close': float(row['close']) if pd.notna(row['close']) else None,
                     'volume': int(row['volume']) if pd.notna(row['volume']) else 0,
                 }
-                for period in self.MA_PERIODS:
+                for period in detail_periods:
                     val = row.get(f'ma_{period}')
                     item[f'ma_{period}'] = float(round(val, 2)) if pd.notna(val) else None
                 chart_data.append(item)

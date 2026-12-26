@@ -8,7 +8,7 @@ import { apiFetch, API_BASE_URL } from '@/lib/http';
 import { useParams, useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import AppLayout from '@/components/AppLayout';
-import MASignalChart from '@/components/MASignalChart';
+import MASignalChart, { type ChartDataPoint, type MASignal } from '@/components/MASignalChart';
 import { ArrowLeft, TrendingUp, TrendingDown, Activity, ExternalLink, BarChart3 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -25,28 +25,9 @@ interface MAAnalysisResponse {
   exchange: string | null;
   naver_symbol?: string | null;
   current_price: number | null;
-  ma_values: Record<number, number>;
   alignment: 'bullish' | 'bearish' | 'neutral';
-  chart_data: Array<{
-    date: string;
-    open: number | null;
-    high: number | null;
-    low: number | null;
-    close: number | null;
-    volume: number;
-    ma_20: number | null;
-    ma_60: number | null;
-    ma_90: number | null;
-  }>;
-  recent_signals: Array<{
-    id: number;
-    signal_type: string;
-    signal_date: string;
-    signal_price: number;
-    strategy_name: string;
-    return_percent: number | null;
-    details: Record<string, unknown>;
-  }>;
+  chart_data: ChartDataPoint[];
+  recent_signals: MASignal[];
 }
 
 export default function StockMAAnalysisPage() {
@@ -136,7 +117,7 @@ export default function StockMAAnalysisPage() {
                 <h1 className="space-page-title truncate">{data.name}</h1><span className="text-sm text-muted-foreground">{marketName(data.market)} 주식</span>
               <FreshnessDetails value={data?.freshness}/>
                 <span className="text-muted-foreground">{data.symbol}</span>
-                {getAlignmentBadge(data.alignment)}
+                {data.chart_data.at(-1)?.ma_90 != null && getAlignmentBadge(data.alignment)}
               </div>
               <div className="flex items-center gap-4 mt-1 text-sm text-muted-foreground">
                 <span className="font-mono">{formatPrice(data.current_price)}</span>
@@ -175,57 +156,20 @@ export default function StockMAAnalysisPage() {
             </div>
             <p className="text-destructive font-medium">데이터 로드 실패</p>
             <p className="text-sm text-muted-foreground mt-1">
-              200일 이상의 가격 히스토리가 필요합니다
+              일봉 데이터를 불러오지 못했습니다.
             </p>
           </div>
         ) : data ? (
           <>
-            {/* MA Values Cards */}
-            <div className="grid grid-cols-3 gap-3">
-              {[20, 60, 90].map((period) => {
-                const maValue = data.ma_values[period];
-                const currentPrice = data.current_price;
-                const diff = maValue && currentPrice ? ((currentPrice - maValue) / maValue) * 100 : null;
-
-                return (
-                  <Card key={period}>
-                    <CardHeader className="pb-2">
-                      <CardTitle className="text-sm text-muted-foreground">
-                        MA {period}
-                      </CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                      <div className="text-lg font-bold font-mono">
-                        {formatPrice(maValue ?? null)}
-                      </div>
-                      {diff !== null && (
-                        <div
-                          className={cn(
-                            'text-xs mt-1',
-                            diff >= 0 ? 'text-green-600' : 'text-red-600'
-                          )}
-                        >
-                          {diff >= 0 ? '+' : ''}{diff.toFixed(2)}%
-                        </div>
-                      )}
-                    </CardContent>
-                  </Card>
-                );
-              })}
-            </div>
-
             {/* Chart */}
             <Card>
               <CardHeader>
-                <CardTitle className="text-base">가격 차트 (180일)</CardTitle>
+                <CardTitle className="text-base">가격 차트 (최근 {data.chart_data.length}거래일)</CardTitle>
               </CardHeader>
               <CardContent>
                 <MASignalChart market={data.market}
                   chartData={data.chart_data}
                   signals={data.recent_signals}
-                  showMA20={true}
-                  showMA60={true}
-                  showMA90={true}
                   height={400}
                 />
               </CardContent>

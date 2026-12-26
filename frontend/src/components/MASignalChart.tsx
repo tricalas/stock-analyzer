@@ -15,7 +15,7 @@ import {
 } from 'recharts';
 import { cn } from '@/lib/utils';
 
-interface ChartDataPoint {
+export interface ChartDataPoint {
   date: string;
   open: number | null;
   high: number | null;
@@ -23,11 +23,11 @@ interface ChartDataPoint {
   close: number | null;
   volume: number;
   ma_20: number | null;
-  ma_60: number | null;
   ma_90: number | null;
+  ma_200: number | null;
 }
 
-interface Signal {
+export interface MASignal {
   id: number;
   signal_type: string;
   signal_date: string;
@@ -40,18 +40,18 @@ interface Signal {
 interface MASignalChartProps {
   market?: string;
   chartData: ChartDataPoint[];
-  signals?: Signal[];
-  showMA20?: boolean;
-  showMA60?: boolean;
-  showMA90?: boolean;
+  signals?: MASignal[];
   height?: number;
 }
 
+const averages = [
+  { key: 'ma_20', label: '20일선', color: '#10b981' },
+  { key: 'ma_90', label: '90일선', color: '#a78bfa' },
+  { key: 'ma_200', label: '200일선', color: '#f97316' },
+] as const;
+
 const COLORS = {
   price: '#3b82f6',      // blue
-  ma20: '#f59e0b',       // amber
-  ma60: '#10b981',       // emerald
-  ma90: '#ef4444',       // red
   buySignal: '#22c55e',  // green
   sellSignal: '#ef4444', // red
 };
@@ -60,14 +60,11 @@ export default function MASignalChart({
   chartData,
   market = 'US',
   signals = [],
-  showMA20 = true,
-  showMA60 = true,
-  showMA90 = true,
   height = 400,
 }: MASignalChartProps) {
   // 시그널을 날짜별로 매핑
   const signalsByDate = useMemo(() => {
-    const map: Record<string, Signal[]> = {};
+    const map: Record<string, MASignal[]> = {};
     signals.forEach((sig) => {
       const dateKey = sig.signal_date.split('T')[0];
       if (!map[dateKey]) map[dateKey] = [];
@@ -76,20 +73,23 @@ export default function MASignalChart({
     return map;
   }, [signals]);
 
-  // Y축 범위 계산
+  const visibleAverages = useMemo(
+    () => averages.filter(({ key }) => chartData.some(point => point[key] != null)),
+    [chartData],
+  );
+
   const yDomain = useMemo(() => {
     let min = Infinity;
     let max = -Infinity;
-    chartData.forEach((d) => {
-      const values = [d.close, d.ma_20, d.ma_60, d.ma_90].filter(
-        (v) => v !== null && v !== undefined
-      ) as number[];
-      values.forEach((v) => {
-        if (v < min) min = v;
-        if (v > max) max = v;
-      });
-    });
-    const padding = (max - min) * 0.05;
+    for (const point of chartData) {
+      for (const value of [point.close, ...averages.map(({ key }) => point[key])]) {
+        if (value == null) continue;
+        min = Math.min(min, value);
+        max = Math.max(max, value);
+      }
+    }
+    if (!Number.isFinite(min)) return [0, 1];
+    const padding = (max - min || max || 1) * 0.05;
     return [Math.floor(min - padding), Math.ceil(max + padding)];
   }, [chartData]);
 
@@ -177,6 +177,7 @@ export default function MASignalChart({
           <Tooltip content={<CustomTooltip />} />
           <Legend
             verticalAlign="top"
+            itemSorter={null}
             height={36}
             formatter={(value) => (
               <span className="text-xs text-muted-foreground">{value}</span>
@@ -190,47 +191,24 @@ export default function MASignalChart({
             name="종가"
             stroke={COLORS.price}
             strokeWidth={2}
+            isAnimationActive={false}
             dot={false}
             connectNulls
           />
 
-          {/* MA 라인들 */}
-          {showMA20 && (
+          {visibleAverages.map(({ key, label, color }) => (
             <Line
+              key={key}
               type="monotone"
-              dataKey="ma_20"
-              name="MA 20"
-              stroke={COLORS.ma20}
+              dataKey={key}
+              name={label}
+              stroke={color}
               strokeWidth={1.5}
+              isAnimationActive={false}
               dot={false}
               strokeDasharray="5 5"
-              connectNulls
             />
-          )}
-          {showMA60 && (
-            <Line
-              type="monotone"
-              dataKey="ma_60"
-              name="MA 60"
-              stroke={COLORS.ma60}
-              strokeWidth={1.5}
-              dot={false}
-              strokeDasharray="5 5"
-              connectNulls
-            />
-          )}
-          {showMA90 && (
-            <Line
-              type="monotone"
-              dataKey="ma_90"
-              name="MA 90"
-              stroke={COLORS.ma90}
-              strokeWidth={1.5}
-              dot={false}
-              strokeDasharray="5 5"
-              connectNulls
-            />
-          )}
+          ))}
 
           {/* 시그널 마커 */}
           {signalMarkers.map((marker, idx) => (

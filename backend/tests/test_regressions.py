@@ -73,6 +73,41 @@ class Regressions(unittest.TestCase):
         self.assertEqual(response.status_code,200,response.text)
         data=response.json()
         self.assertEqual((data['market'],data['exchange'],data['naver_symbol']),('US','NASDAQ','TEST.O'))
+        self.assertIsNone(data['chart_data'][-1]['ma_200'])
+        self.assertEqual(data['chart_data'][-1]['ma_90'], 123.89)
+
+    def test_ma_detail_uses_prior_closes_before_slicing_visible_sessions(self):
+        end = date(2026, 12, 24)
+        self.db.add_all([
+            StockPriceHistory(stock_id=self.stock.id, date=end - timedelta(days=400-i), close_price=i)
+            for i in range(1, 402)
+        ])
+        self.db.commit()
+        with patch('app.market_clock.latest_session', return_value=(end, None)):
+            response = self.client.get(f'/api/stocks/{self.stock.id}/ma-analysis?days=180', headers=self.headers())
+        self.assertEqual(response.status_code, 200, response.text)
+        data = response.json()
+        bars = data['chart_data']
+        self.assertEqual(len(bars), 180)
+        self.assertEqual((bars[0]['close'], bars[-1]['close']), (221, 400))
+        for period in (20, 90, 200):
+            self.assertEqual(bars[0][f'ma_{period}'], 221 - (period-1)/2)
+            self.assertEqual(bars[-1][f'ma_{period}'], 400 - (period-1)/2)
+        self.assertEqual(data['alignment'], 'bullish')
+        self.assertEqual(data['ma_values']['200'], 300.5)
+
+    def test_ma_detail_short_kr_history_only_draws_complete_averages(self):
+        self.stock.market = 'KR'
+        self.history(39)
+        with patch('app.market_clock.latest_session', return_value=(date.today(), None)):
+            response = self.client.get(f'/api/stocks/{self.stock.id}/ma-analysis', headers=self.headers())
+        self.assertEqual(response.status_code, 200, response.text)
+        bars = response.json()['chart_data']
+        self.assertEqual(len(bars), 39)
+        self.assertIsNone(bars[18]['ma_20'])
+        self.assertEqual(bars[19]['ma_20'], 123.89)
+        self.assertIsNone(bars[-1]['ma_90'])
+        self.assertIsNone(bars[-1]['ma_200'])
 
     def test_naver_identifier_accepts_verified_aliases_but_not_industry_names(self):
         self.stock.symbol='TCBI';self.stock.provider_symbol='TXCP';self.stock.sector='TXCP.K'
